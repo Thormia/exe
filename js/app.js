@@ -105,8 +105,18 @@
 
   function guard(fn) {
     return function (...args) {
-      try { return fn.apply(this, args); } catch (e) { toast(e.message, 'err'); }
+      try {
+        const r = fn.apply(this, args);
+        if (r && typeof r.then === 'function') r.catch(e => toast(e.message, 'err'));
+        return r;
+      } catch (e) { toast(e.message, 'err'); }
     };
+  }
+  // Khóa nút trong lúc chờ máy chủ, tránh bấm hai lần
+  async function busy(btn, label, work) {
+    const old = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.textContent = label; }
+    try { return await work(); } finally { if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = old; } }
   }
 
   function requireLogin(msg) {
@@ -273,7 +283,8 @@
     document.getElementById('adRight').innerHTML = show ? (ps[1] ? adCard(ps[1]) : adSlot('right')) : '';
   }
   function inlineAds() {
-    return `<div class="inline-ads">${R.advertisers.slice(0, 2).map(adCard).join('')}${adSlot('left')}</div>`;
+    const ads = R.advertisers.slice(0, 2);
+    return `<div class="inline-ads">${ads.map(adCard).join('')}${ads.length < 2 ? adSlot('left') : ''}${ads.length < 1 ? adSlot('right') : ''}${ads.length === 2 ? adSlot('left') : ''}</div>`;
   }
 
   // ---------- Bản đồ (Leaflet + OpenStreetMap) ----------
@@ -488,35 +499,38 @@
       <button class="btn ${k === 'featured' ? 'primary' : 'ghost'} block small" data-buy="${k}">${btn}</button></div>`).join('')}</div>`;
   }
 
-  // Thu tiền dịch vụ bằng chuyển khoản; chỉ kích hoạt khi khoản thu được xác nhận (demo: xác nhận ngay)
-  function openCheckout(desc, amount, onPaid) {
-    const code = 'RM' + Date.now().toString().slice(-6);
+  /*
+   * Thu tiền dịch vụ bằng chuyển khoản. Bấm "Lấy mã chuyển khoản" → máy chủ tạo yêu cầu chờ xác nhận kèm mã.
+   * Người dùng chuyển khoản đúng nội dung; quản trị viên xác nhận khi nhận được tiền thì gói mới được kích hoạt.
+   */
+  function openCheckout(desc, amount, kind, opts, after) {
+    const B = R.bank || {};
+    const bankLine = B.account ? `${esc(B.name)} · <b>${esc(B.account)}</b>${B.holder ? ` · ${esc(B.holder)}` : ''}` : '<span class="muted">ReMarket sẽ gửi số tài khoản qua thông báo sau khi nhận yêu cầu.</span>';
     modal('💳 Thanh toán chuyển khoản', `
       <div class="checkout-sum"><span>${esc(desc)}</span><b class="price">${money(amount)}</b></div>
-      <div class="panel">
-        <div class="small muted">Chuyển khoản tới</div>
-        <b>Tài khoản ReMarket · [Ngân hàng] · [Số tài khoản]</b>
-        <div class="small">Nội dung chuyển khoản: <b>${code}</b></div>
-      </div>
-      <p class="small muted">Lượt đăng hoặc hiển thị chỉ được kích hoạt sau khi nhóm xác nhận khoản thu.</p>
-      <button class="btn primary block" id="payBtn">Tôi đã chuyển khoản ${money(amount)}</button>
-      <p class="small muted">* Bản demo: khoản thu được xác nhận ngay, không trừ tiền thật.</p>`, (m, close) => {
+      <div id="payStep">
+        <p class="small muted">Bấm nút dưới để nhận mã chuyển khoản. Gói được kích hoạt sau khi ReMarket xác nhận đã nhận tiền, thường trong vài giờ.</p>
+        <button class="btn primary block" id="payBtn">Lấy mã chuyển khoản</button>
+      </div>`, (m, close) => {
       const btn = m.querySelector('#payBtn');
-      btn.onclick = () => {
-        btn.disabled = true; btn.textContent = 'Đang xác nhận khoản thu...';
-        setTimeout(() => {
-          close();
-          try { onPaid(); } catch (e) { toast(e.message, 'err'); }
-        }, 900);
-      };
+      btn.onclick = guard(async () => {
+        const p = await busy(btn, 'Đang tạo yêu cầu...', () => api.pay(kind, opts));
+        m.querySelector('#payStep').innerHTML = `
+          <div class="panel">
+            <div class="small muted">Chuyển khoản tới</div>
+            <div>${bankLine}</div>
+            <div>Số tiền: <b>${money(p.amount)}</b></div>
+            <div>Nội dung chuyển khoản: <b class="pay-code">${esc(p.code)}</b></div>
+          </div>
+          <p class="small muted">Ghi đúng nội dung <b>${esc(p.code)}</b> để ReMarket đối chiếu. Bạn sẽ nhận thông báo khi gói được kích hoạt. Xem lại mã trong Tài khoản → Gói & thanh toán.</p>
+          <button class="btn primary block" id="payDone">Đã hiểu</button>`;
+        m.querySelector('#payDone').onclick = () => { close(); if (after) after(); };
+        toast('Đã tạo yêu cầu thanh toán, chờ xác nhận chuyển khoản', 'ok');
+      });
     });
   }
   function openBuyPosts(after) {
-    openCheckout(`Gói thêm ${P.extraPosts.posts} tin đăng`, P.extraPosts.price, () => {
-      api.pay('posts');
-      toast(`Đã thêm ${P.extraPosts.posts} lượt đăng tin`, 'ok');
-      if (after) after();
-    });
+    openCheckout(`Gói thêm ${P.extraPosts.posts} tin đăng`, P.extraPosts.price, 'posts', {}, after);
   }
   function serviceName(kind) { return kind === 'bump' ? 'Đẩy tin 1 lượt' : `Tin ưu tiên ${P.featured.days} ngày`; }
   function openServices(l) {
@@ -532,11 +546,7 @@
     });
   }
   function buyService(kind, l) {
-    openCheckout(`${serviceName(kind)} – ${l.title}`, P[kind].price, () => {
-      api.pay(kind, { listingId: l.id });
-      toast(kind === 'bump' ? 'Đã đẩy tin lên đầu 🔝' : 'Tin đã lên mục ưu tiên ⚡', 'ok');
-      render();
-    });
+    openCheckout(`${serviceName(kind)} – ${l.title}`, P[kind].price, kind, { listingId: l.id }, render);
   }
   function pickListing(kind) {
     const me = api.currentUser();
@@ -571,11 +581,7 @@
         e.preventDefault();
         const opts = { shop: f.shop.value.trim(), phone: f.phone.value.trim(), side: f.side.value, months: Number(f.months.value) };
         close();
-        openCheckout(`Banner ${opts.side === 'right' ? 'bên phải' : 'bên trái'} ${opts.months} tháng`, P.banner.price * opts.months, () => {
-          api.pay('banner', opts);
-          toast('Đã nhận đăng ký banner! Nội dung sẽ được duyệt trước khi hiển thị.', 'ok');
-          renderHeader();
-        });
+        openCheckout(`Banner ${opts.side === 'right' ? 'bên phải' : 'bên trái'} ${opts.months} tháng`, P.banner.price * opts.months, 'banner', opts, renderHeader);
       };
     });
   }
@@ -1002,7 +1008,7 @@
     };
     refreshQuota();
 
-    const submitPost = () => {
+    const submitPost = async () => {
       const type = f.type.value;
       const data = {
         type, title: f.title.value.trim(), cat: f.cat.value, condition: f.condition.value,
@@ -1010,22 +1016,24 @@
         tradeFor: type === 'trade' ? f.tradeFor.value.trim() : '', desc: f.desc.value.trim(),
         school: f.school.value, area: f.area.value, images: draftImages.slice(),
       };
-      const saved = q.edit ? api.updateListing(q.edit, data) : api.createListing(data);
+      const btn = f.querySelector('.form-actions .btn.primary');
+      const saved = await busy(btn, 'Đang tải ảnh và lưu tin...', () => (q.edit ? api.updateListing(q.edit, data) : api.createListing(data)));
       toast(q.edit ? 'Đã lưu thay đổi' : 'Đăng tin thành công 🎉 Tin đã hiển thị.', 'ok');
       go('/item/' + saved.id);
     };
-    f.onsubmit = e => {
+    f.onsubmit = async e => {
       e.preventDefault();
-      try { submitPost(); } catch (err) {
+      try { await submitPost(); } catch (err) {
         toast(err.message, 'err');
-        // Hết lượt miễn phí → mua gói 5.000đ/2 tin rồi tự đăng tiếp
-        if (err.code === 'QUOTA') openBuyPosts(() => { refreshQuota(); guard(submitPost)(); });
+        // Hết lượt miễn phí → mua gói 5.000đ/2 tin (chờ xác nhận chuyển khoản)
+        if (err.code === 'QUOTA') openBuyPosts(refreshQuota);
+        if (err.code === 'VERIFY') go('/verify' + qs({ next: '/post' }));
       }
     };
 
     const del = document.getElementById('delBtn');
     if (del) del.onclick = guard(() => {
-      if (!confirm('Xóa vĩnh viễn tin này?')) return;
+      if (!confirm('Xóa vĩnh viễn tin này? Ảnh của tin cũng bị xóa.')) return;
       api.deleteListing(q.edit);
       toast('Đã xóa tin');
       go('/me');
@@ -1052,6 +1060,8 @@
       reader.readAsDataURL(file);
     });
   }
+
+  const payStatus = s => ({ pending: '<span class="badge b-trade">⏳ Chờ xác nhận</span>', confirmed: '<span class="badge b-free">✔ Đã kích hoạt</span>', rejected: '<span class="badge b-sell">✕ Chưa nhận được tiền</span>' }[s] || '');
 
   // ---------- Trang của tôi ----------
   function viewMe(q) {
@@ -1105,8 +1115,8 @@
           <a href="#/pricing" class="btn ghost block small">Xem bảng giá</a></div>
       </div>
       <h3 class="group-title">Lịch sử thanh toán</h3>
-      ${ps.length ? `<div class="panel table-wrap"><table class="pay-table"><tr><th>Thời gian</th><th>Dịch vụ</th><th>Phương thức</th><th class="r">Số tiền</th></tr>
-        ${ps.map(x => `<tr><td>${fmtDate(x.at)} ${fmtTime(x.at)}</td><td>${esc(x.desc)}${x.listingId ? ` · <a href="#/item/${x.listingId}">xem tin</a>` : ''}</td><td>${esc(x.method)}</td><td class="r"><b>${money(x.amount)}</b></td></tr>`).join('')}
+      ${ps.length ? `<div class="panel table-wrap"><table class="pay-table"><tr><th>Thời gian</th><th>Dịch vụ</th><th>Nội dung CK</th><th>Trạng thái</th><th class="r">Số tiền</th></tr>
+        ${ps.map(x => `<tr><td>${fmtDate(x.at)} ${fmtTime(x.at)}</td><td>${esc(x.desc)}${x.listingId ? ` · <a href="#/item/${x.listingId}">xem tin</a>` : ''}</td><td><b>${esc(x.code || '')}</b></td><td>${payStatus(x.status)}</td><td class="r"><b>${money(x.amount)}</b></td></tr>`).join('')}
       </table></div>` : '<div class="empty">Chưa có giao dịch thanh toán nào.</div>'}`;
     } else {
       const cl = R.cluster(CID);
@@ -1201,7 +1211,18 @@
     };
 
     let body;
-    if (tab === 'open') body = open.length ? `<div class="rows">${open.map(reportRow).join('')}</div>` : '<div class="empty">Không có báo cáo nào chờ xử lý 🎉</div>';
+    if (tab === 'payments') {
+      const pays = api.adminPayments();
+      body = pays.length ? `<div class="rows">${pays.map(p => `<div class="row-item">
+        <div class="row-main">
+          <b>${esc(p.desc)}</b> · <b class="price">${money(p.amount)}</b>
+          <div class="small">Nội dung CK: <b>${esc(p.code)}</b> · ${esc(p.payer ? p.payer.name : '')} · ${fmtDate(p.at)} ${fmtTime(p.at)}${p.listing ? ` · <a href="#/item/${p.listing.id}">${esc(p.listing.title)}</a>` : ''}</div>
+          ${p.kind === 'banner' ? `<div class="small muted">Banner: ${esc(p.shop)} · ${esc(p.phone)} · ${p.side === 'right' ? 'bên phải' : 'bên trái'} · ${p.months} tháng</div>` : ''}
+          <div>${payStatus(p.status)}</div>
+        </div>
+        ${p.status === 'pending' ? `<div class="row-actions"><button class="btn primary small" data-payok="${p.id}">Đã nhận tiền</button><button class="btn ghost small" data-payno="${p.id}">Chưa nhận</button></div>` : ''}
+      </div>`).join('')}</div>` : '<div class="empty">Chưa có yêu cầu thanh toán nào.</div>';
+    } else if (tab === 'open') body = open.length ? `<div class="rows">${open.map(reportRow).join('')}</div>` : '<div class="empty">Không có báo cáo nào chờ xử lý 🎉</div>';
     else if (tab === 'done') body = done.length ? `<div class="rows">${done.map(reportRow).join('')}</div>` : '<div class="empty">Chưa có báo cáo nào được xử lý.</div>';
     else body = moderated.length ? `<div class="rows">${moderated.map(l => {
       const seller = api.getUser(l.seller);
@@ -1226,6 +1247,7 @@
         <a href="#/admin?tab=open" class="${tab === 'open' ? 'active' : ''}">Chờ xử lý${open.length ? ` <span class="count">${open.length}</span>` : ''}</a>
         <a href="#/admin?tab=done" class="${tab === 'done' ? 'active' : ''}">Đã xử lý</a>
         <a href="#/admin?tab=listings" class="${tab === 'listings' ? 'active' : ''}">Tin bị ẩn / gỡ</a>
+        <a href="#/admin?tab=payments" class="${tab === 'payments' ? 'active' : ''}">Thanh toán${st.pendingPayments ? ` <span class="count">${st.pendingPayments}</span>` : ''}</a>
       </div>
       <div class="tab-body">${body}</div>
     </div>`;
@@ -1235,6 +1257,8 @@
     on('[data-mod]', b => openModerate(b.dataset.mod));
     on('[data-restore]', b => { api.restoreListing(b.dataset.restore); toast('Đã khôi phục tin', 'ok'); render(); });
     on('[data-restrict]', b => { api.setRestricted(b.dataset.restrict, !!b.dataset.v); toast(b.dataset.v ? 'Đã hạn chế đăng tin' : 'Đã bỏ hạn chế', 'ok'); render(); });
+    on('[data-payok]', b => busy(b, 'Đang xác nhận...', () => api.confirmPayment(b.dataset.payok, true)).then(() => { toast('Đã kích hoạt gói cho người dùng', 'ok'); render(); }));
+    on('[data-payno]', b => { if (confirm('Đánh dấu chưa nhận được tiền cho yêu cầu này?')) return busy(b, 'Đang lưu...', () => api.confirmPayment(b.dataset.payno, false)).then(() => { toast('Đã báo người dùng', 'ok'); render(); }); });
   }
   function openModerate(reportId) {
     const r = api.adminReports().find(x => x.id === reportId);
@@ -1328,7 +1352,6 @@
             lastDay = day;
             return sep + `<div class="msg ${m.from === me.id ? 'me' : ''}"><div class="bubble">${esc(m.text)}</div><span class="small muted">${fmtTime(m.at)}</span></div>`;
           }).join('')}
-          <div class="typing" id="typing" hidden><span></span><span></span><span></span></div>
         </div>
         <div class="quick">${['Còn hàng không bạn?', 'Có bớt không bạn?', 'Hẹn gặp ở đâu tiện bạn?', 'Mình qua xem được không?'].map(t => `<button class="chip" data-q="${t}">${t}</button>`).join('')}</div>
         <form class="composer" id="composer"><input name="text" placeholder="Nhập tin nhắn..." autocomplete="off"><button class="btn primary">Gửi</button></form>`;
@@ -1350,13 +1373,8 @@
       if (!text.trim()) return;
       api.sendMessage(id, text);
       render();
-      const typing = document.getElementById('typing');
-      if (typing) { typing.hidden = false; document.getElementById('messages').scrollTop = 1e9; }
-      setTimeout(() => {
-        api.simulateReply(id);
-        if (currentPath() === '/chat/' + id) { api.markRead(id); render(); }
-        else renderHeader();
-      }, 1400);
+      const inp = document.querySelector('#composer input');
+      if (inp) inp.focus();
     };
     f.onsubmit = e => { e.preventDefault(); send(f.text.value); };
     document.querySelectorAll('.quick .chip').forEach(c => c.onclick = () => send(c.dataset.q));
@@ -1365,8 +1383,6 @@
 
   // ---------- Đăng nhập / Đăng ký / Xác thực email ----------
   function viewLogin(q) {
-    const demos = ['u5', 'u4', 'u11', 'u0', 'u1'].map(api.getUser).filter(Boolean);
-    const roleOf = { u5: 'Người bán – sắp ra trường (đã hết lượt miễn phí)', u4: 'Người mua – tân sinh viên', u11: 'Người bán đáng ngờ (tin iPad)', u0: 'Quản trị viên kiểm duyệt', u1: 'Người bán có tin đã tự ẩn' };
     return `<div class="container page auth">
       <div class="panel auth-card">
         <h1>Đăng nhập</h1>
@@ -1376,20 +1392,24 @@
           <button class="btn primary block">Đăng nhập</button>
         </form>
         <p class="center small">Chưa có tài khoản? <a href="#/register${qs({ next: q.next })}">Đăng ký</a></p>
-        <div class="divider"><span>hoặc dùng tài khoản demo</span></div>
-        <div class="demo-list">${demos.map(u => `<button class="demo" data-id="${u.id}">${avatar(u)}<div><b>${esc(u.name)}</b><div class="small muted">${roleOf[u.id]}</div></div></button>`).join('')}</div>
       </div>
     </div>`;
   }
   function mountLogin(q) {
     const next = q.next || '/';
-    document.getElementById('loginForm').onsubmit = guard(e => {
+    const f = document.getElementById('loginForm');
+    f.onsubmit = async e => {
       e.preventDefault();
-      const u = api.login(e.target.email.value, e.target.password.value);
-      toast('Xin chào ' + u.name, 'ok');
-      go(api.isAdmin(u) && next === '/' ? '/admin' : next);
-    });
-    document.querySelectorAll('.demo').forEach(b => b.onclick = () => { const u = api.loginAs(b.dataset.id); toast('Xin chào ' + u.name, 'ok'); go(api.isAdmin(u) && next === '/' ? '/admin' : next); });
+      try {
+        const u = await busy(f.querySelector('button'), 'Đang đăng nhập...', () => api.login(f.email.value, f.password.value));
+        toast('Xin chào ' + u.name, 'ok');
+        go(api.isAdmin(u) && next === '/' ? '/admin' : next);
+        render();
+      } catch (err) {
+        toast(err.message, 'err');
+        if (err.code === 'VERIFY') go('/verify' + qs({ next: q.next }));
+      }
+    };
   }
 
   function viewRegister(q) {
@@ -1408,7 +1428,7 @@
             <label>Trường / nhóm<select name="school">${cl.schools.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>
             <label>Khu trọ / KTX gần bạn<select name="area">${cl.areas.map(a => `<option value="${a.id}">${a.name}</option>`).join('')}</select></label>
           </div>
-          <label class="check"><input type="checkbox" required> Tôi đồng ý với quy định cộng đồng: không đăng hàng cấm, mô tả trung thực, tự kiểm tra hàng khi giao dịch.</label>
+          <label class="check"><input type="checkbox" required> Tôi đồng ý với <a href="#/dieu-khoan" target="_blank">điều khoản sử dụng và chính sách dữ liệu cá nhân</a>: không đăng hàng cấm, mô tả trung thực, tự kiểm tra hàng khi giao dịch.</label>
           <button class="btn primary block">Đăng ký</button>
         </form>
         <p class="center small">Đã có tài khoản? <a href="#/login${qs({ next: q.next })}">Đăng nhập</a></p>
@@ -1417,9 +1437,11 @@
   }
   function mountRegister(q) {
     const f = document.getElementById('regForm');
-    f.onsubmit = guard(e => {
+    f.onsubmit = guard(async e => {
       e.preventDefault();
-      api.register({ name: f.name.value, email: f.email.value, password: f.password.value, school: f.school.value, area: f.area.value });
+      await busy(f.querySelector('button.primary'), 'Đang tạo tài khoản...', () =>
+        api.register({ name: f.name.value, email: f.email.value, password: f.password.value, school: f.school.value, area: f.area.value }));
+      if (api.currentUser()) { toast('Đã tạo tài khoản', 'ok'); go(q.next || '/post'); return; }
       toast('Đã gửi mã xác thực tới email của bạn.', 'ok');
       go('/verify' + qs({ next: q.next }));
     });
@@ -1427,32 +1449,68 @@
 
   function viewVerify() {
     const me = api.currentUser();
-    if (!me) return loginWall('Đăng nhập để xác thực email.');
-    if (me.emailVerified) return `<div class="container page narrow"><div class="empty big">✔<p>Email ${esc(me.email)} đã được xác thực.</p><a class="btn primary" href="#/post">Đăng tin</a></div></div>`;
+    const email = api.pendingEmail() || (me && me.email);
+    if (!email) return loginWall('Đăng nhập để xác thực email.');
+    if (me && me.emailVerified && !api.pendingEmail()) return `<div class="container page narrow"><div class="empty big">✔<p>Email ${esc(me.email)} đã được xác thực.</p><a class="btn primary" href="#/post">Đăng tin</a></div></div>`;
     return `<div class="container page auth">
       <div class="panel auth-card">
         <h1>✉ Xác thực email</h1>
-        <p class="muted">Mã xác thực đã được gửi tới <b>${esc(me.email)}</b>.</p>
+        <p class="muted">Mã 6 số đã được gửi tới <b>${esc(email)}</b>. Kiểm tra cả mục Spam / Quảng cáo nếu chưa thấy.</p>
         <form id="verifyForm" class="form">
           <label>Mã 6 số<input name="code" inputmode="numeric" maxlength="6" required placeholder="______"></label>
           <button class="btn primary block">Xác thực</button>
         </form>
         <p class="center small"><button class="link-btn small" id="resend">Gửi lại mã</button></p>
-        <p class="small muted">Bản demo: mã luôn là <b>123456</b>.</p>
       </div>
     </div>`;
   }
   function mountVerify(q) {
     const f = document.getElementById('verifyForm');
     if (!f) return;
-    f.onsubmit = guard(e => {
+    f.onsubmit = guard(async e => {
       e.preventDefault();
-      api.verifyEmail(f.code.value);
+      await busy(f.querySelector('button'), 'Đang xác thực...', () => api.verifyEmail(f.code.value));
       toast('Đã xác thực email ✔ Bạn có 2 tin đăng miễn phí.', 'ok');
       go(q.next || '/post');
+      render();
     });
-    document.getElementById('resend').onclick = () => toast('Đã gửi lại mã (demo: 123456)');
+    const rs = document.getElementById('resend');
+    rs.onclick = guard(async () => {
+      await busy(rs, 'Đang gửi...', () => api.resendCode());
+      toast('Đã gửi lại mã xác thực', 'ok');
+      rs.disabled = true;
+      setTimeout(() => { if (rs.isConnected) rs.disabled = false; }, 60000);
+    });
     f.code.focus();
+  }
+
+  // ---------- Điều khoản & dữ liệu cá nhân ----------
+  function viewTerms() {
+    return `<div class="container page narrow"><div class="panel terms">
+      <h1>Điều khoản sử dụng &amp; chính sách dữ liệu cá nhân</h1>
+      <p class="small muted">Áp dụng từ 01/2027 cho website ReMarket.</p>
+      <h3>1. ReMarket làm gì</h3>
+      <p>ReMarket là nơi người dùng quanh Hòa Lạc đăng tin bán, trao đổi và cho tặng đồ đã qua sử dụng. ReMarket không mua bán thay, không giữ tiền hộ, không thu hoa hồng trên giao dịch giữa người mua và người bán. Hai bên tự thỏa thuận, tự kiểm tra hàng và tự chịu trách nhiệm về giao dịch của mình.</p>
+      <h3>2. Quy định đăng tin</h3>
+      <ul>
+        <li>Dùng ảnh thật của món đồ, mô tả đúng tình trạng và lỗi (nếu có).</li>
+        <li>Không đăng hàng cấm, hàng không rõ nguồn gốc, giấy tờ hoặc tài khoản mua bán trái phép.</li>
+        <li>Không yêu cầu người mua đặt cọc hay chuyển khoản trước khi xem hàng.</li>
+        <li>Tin vi phạm có thể bị ẩn để sửa hoặc bị gỡ. Tái phạm nhiều lần có thể bị hạn chế quyền đăng tin.</li>
+      </ul>
+      <h3>3. Dịch vụ trả phí</h3>
+      <p>Mỗi tài khoản có 2 tin bán / trao đổi miễn phí, tin cho tặng luôn miễn phí. Gói thêm tin, đẩy tin, tin ưu tiên và banner được thanh toán bằng chuyển khoản và chỉ kích hoạt sau khi ReMarket xác nhận đã nhận tiền. Dịch vụ trả phí chỉ tăng mức hiển thị, không bảo đảm món đồ bán được.</p>
+      <h3>4. Dữ liệu cá nhân ReMarket thu thập</h3>
+      <ul>
+        <li><b>Email và mật khẩu</b> để đăng nhập. Mật khẩu được mã hóa, ReMarket không đọc được.</li>
+        <li><b>Họ tên, trường / nhóm, khu vực</b> hiển thị công khai trên trang cá nhân và tin đăng.</li>
+        <li><b>Số điện thoại</b> (không bắt buộc) chỉ hiện cho người đã đăng nhập khi bạn chọn hiển thị.</li>
+        <li><b>Tin đăng, ảnh, tin nhắn, báo cáo</b> bạn tạo trên website. Tin nhắn chỉ người trong cuộc trò chuyện xem được.</li>
+      </ul>
+      <p>Dữ liệu chỉ dùng để vận hành ReMarket, không bán hay chia sẻ cho bên thứ ba ngoài các nhà cung cấp hạ tầng cần thiết (máy chủ dữ liệu, gửi email). Bạn có thể sửa hồ sơ, xóa tin đăng bất cứ lúc nào. Để xóa hẳn tài khoản và dữ liệu, gửi yêu cầu qua email ReMarket; yêu cầu được xử lý trong vòng 7 ngày.</p>
+      <h3>5. An toàn khi giao dịch</h3>
+      <p>Gặp nhau ở nơi công cộng, kiểm tra hàng rồi mới trả tiền. Không chuyển cọc, không đọc mã OTP, không bấm link lạ do người khác gửi. Gặp tin đáng ngờ, bấm “Báo cáo” trên tin đăng để đội kiểm duyệt xử lý trong 24 giờ.</p>
+    </div></div>`;
   }
 
   // ---------- Khác ----------
@@ -1482,6 +1540,7 @@
     [/^\/login$/, q => [viewLogin(q), () => mountLogin(q)]],
     [/^\/register$/, q => [viewRegister(q), () => mountRegister(q)]],
     [/^\/verify$/, q => [viewVerify(q), () => mountVerify(q)]],
+    [/^\/dieu-khoan$/, () => [viewTerms(), null]],
   ];
 
   let lastPath = null;
@@ -1507,10 +1566,30 @@
     lastPath = path;
   }
 
-  window.addEventListener('hashchange', render);
-  document.getElementById('resetDemo').onclick = e => {
-    e.preventDefault();
-    if (confirm('Khôi phục toàn bộ dữ liệu mẫu? Tin bạn đã đăng sẽ bị xóa.')) { api.resetDemo(); toast('Đã khôi phục dữ liệu mẫu'); go('/'); render(); }
-  };
-  render();
+  window.addEventListener('hashchange', () => { if (api.isReady()) render(); });
+
+  // Dữ liệu mới từ máy chủ (tin nhắn, thông báo, tin đăng): cập nhật phần đang xem nhưng không phá form người dùng đang nhập
+  const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.closest('#composer') && !a.closest('#headerSearch'); };
+  let pend = null;
+  api.onChange(kind => {
+    clearTimeout(pend);
+    pend = setTimeout(() => {
+      const p = currentPath();
+      if (document.getElementById('modal-root').innerHTML || typing()) { renderHeader(); return; }
+      if (kind === 'messages') {
+        if (p.startsWith('/chat')) { const draft = document.querySelector('#composer input'); const v = draft ? draft.value : ''; render(); const d2 = document.querySelector('#composer input'); if (d2) { d2.value = v; d2.focus(); } }
+        else renderHeader();
+        return;
+      }
+      if (p === '/post' || p === '/login' || p === '/register' || p === '/verify') { renderHeader(); return; }
+      render();
+    }, 120);
+  });
+  api.onError(msg => toast(msg, 'err'));
+
+  $app.innerHTML = '<div class="container page"><div class="empty big">⏳<p>Đang tải ReMarket...</p></div></div>';
+  api.ready.then(render).catch(err => {
+    console.error(err);
+    $app.innerHTML = `<div class="container page"><div class="empty big">⚠️<p>Không kết nối được máy chủ ReMarket. Kiểm tra mạng rồi tải lại trang.</p><button class="btn primary" onclick="location.reload()">Tải lại</button></div></div>`;
+  });
 })();

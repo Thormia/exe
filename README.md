@@ -1,58 +1,44 @@
 # ReMarket – Giao dịch đồ cũ cộng đồng Hòa Lạc
 
-Frontend bản MVP theo báo cáo Checkpoint 4 (`cp4.docx`). Chưa có backend: dữ liệu mẫu nằm trong `js/data.js`, mọi thay đổi được lưu vào `localStorage` của trình duyệt.
+Website ReMarket theo báo cáo Checkpoint 4, chạy thật trên **Supabase** (cơ sở dữ liệu, đăng nhập, kho ảnh, realtime) và **Cloudflare Workers** (phục vụ trang web tại `https://remarketvn.work`).
 
-## Chạy
+Các bước cấu hình Supabase, email và Cloudflare: xem [`supabase/HUONG-DAN.md`](supabase/HUONG-DAN.md).
 
-Mở trực tiếp `index.html` bằng trình duyệt, hoặc chạy server tĩnh:
+## Chạy trên máy
 
 ```bash
 python -m http.server 5500
 # mở http://localhost:5500
 ```
 
-Tài khoản demo (mật khẩu `123456`), hoặc bấm đăng nhập nhanh trên trang Đăng nhập:
-
-| Email | Vai trò trong demo |
-|---|---|
-| phuong@fpt.edu.vn | Huỳnh Trần Nam Phương – sinh viên sắp ra trường, đang bán đồ (đã dùng hết 2 tin miễn phí của tài khoản) |
-| duc@gmail.com | Trần Anh Đức – tân sinh viên đi mua đồ |
-| duy.deal@gmail.com | Nguyễn Quang Duy – người bán đáng ngờ (tin iPad đòi đặt cọc) |
-| admin@remarket.vn | Kiều Đoàn Đạt – quản trị viên, trang Kiểm duyệt `#/admin` |
-| minhanh@fpt.edu.vn | Nguyễn Minh Anh – có tin đã tự ẩn sau 30 ngày để demo gia hạn |
-
-Mã xác thực email demo: `123456`. Link "Khôi phục dữ liệu mẫu" ở chân trang để reset.
+Bản chạy trên máy dùng chung cơ sở dữ liệu Supabase với web thật. Muốn thử nghiệm riêng thì tạo project Supabase khác và đổi khóa trong `js/config.js`.
 
 ## Chức năng (phạm vi MVP trong cp4)
 
-- **Tài khoản email**: đăng ký bằng email bất kỳ (không bắt buộc email trường), xác thực email trước khi đăng tin. Không xác thực sinh viên, không SMS OTP.
-- **Đăng tin**: Bán / Trao đổi / Cho tặng (giá tự thành 0đ). **Cho tặng là mục riêng** (`#/cho-tang`), không trộn vào tìm kiếm và các danh sách tin bán; bắt buộc ảnh thật, giá, tình trạng, khu vực giao dịch; tin hiển thị ngay, kiểm duyệt sau.
-- **Tìm kiếm & lọc** theo từ khóa, danh mục, hình thức, giá, khu trọ/KTX, trường/nhóm, khoảng cách, tình trạng; bản đồ khu Hòa Lạc (Leaflet + Google Maps).
-- **Liên hệ**: nhắn tin trên web; số điện thoại chỉ hiện khi người bán tự chọn hiển thị.
-- **Trạng thái tin**: chỉ người bán đánh dấu Đã bán / Đã cho tặng / Đã trao đổi. Khi người mua hẹn gặp trong tin nhắn, hệ thống gửi lời nhắc cập nhật. Tin không cập nhật sau **30 ngày tự ẩn**, gia hạn miễn phí và không trừ lượt.
-- **Báo cáo & kiểm duyệt**: người dùng báo cáo tin; quản trị viên xử lý trong 24 giờ: ẩn và yêu cầu chỉnh sửa / gỡ tin / không vi phạm; hạn chế quyền đăng khi tái phạm.
-- **Dịch vụ trả phí** (cp4 mục 3.5), thanh toán chuyển khoản (mô phỏng):
-  - 2 tin bán / trao đổi miễn phí cho mỗi tài khoản (không làm mới theo tháng); mua thêm **5.000đ / 2 tin**
-  - Tin **cho tặng** luôn miễn phí, không tính vào hạn mức, không bán dịch vụ hiển thị
-  - **Đẩy tin** 5.000đ/lượt
-  - **Tin ưu tiên** 10.000đ/3 ngày
-  - **Banner đối tác** 300.000đ/tháng/vị trí (tách khỏi danh mục tin C2C)
-  - Hoa hồng giao dịch: 0đ
-
-Không có trong MVP (theo cp4): đặt giữ, đánh giá người bán (lộ trình 2028), thanh lý trọn phòng / combo, gói cửa hàng bán trên sàn, cụm ngoài Hòa Lạc.
+- **Tài khoản email**: đăng ký bằng email bất kỳ, xác thực bằng mã 6 số gửi qua email trước khi đăng tin.
+- **Đăng tin**: Bán / Trao đổi / Cho tặng. Ảnh được nén sang WebP trên máy người dùng rồi lưu vào kho ảnh Supabase. Tin hiển thị ngay, kiểm duyệt sau.
+- **Hạn mức**: 2 tin bán / trao đổi miễn phí mỗi tài khoản, tin cho tặng không tính. Kiểm tra trên máy chủ, người dùng không tự sửa được.
+- **Tìm kiếm & lọc** theo từ khóa, danh mục, hình thức, giá, khu trọ / KTX, trường, khoảng cách, tình trạng; bản đồ khu Hòa Lạc.
+- **Nhắn tin** trên web, cập nhật tức thì (realtime). Số điện thoại chỉ hiện khi người bán tự chọn hiển thị và người xem đã đăng nhập.
+- **Trạng thái tin**: người bán tự đánh dấu đã bán / đã cho tặng / đã trao đổi. Người mua hẹn gặp trong tin nhắn thì hệ thống nhắc người bán cập nhật. Tin quá **30 ngày** không cập nhật tự ẩn (lịch chạy mỗi giờ trên Supabase), gia hạn miễn phí.
+- **Báo cáo & kiểm duyệt**: người dùng báo cáo tin; quản trị viên ẩn để sửa / gỡ / bỏ qua, hạn chế quyền đăng khi tái phạm.
+- **Dịch vụ trả phí** (chuyển khoản, quản trị viên xác nhận khi nhận tiền thì mới kích hoạt): thêm 2 tin 5.000đ, đẩy tin 5.000đ, tin ưu tiên 10.000đ/3 ngày, banner đối tác 300.000đ/tháng. Hoa hồng giao dịch: 0đ.
 
 ## Cấu trúc
 
 ```
-index.html      khung trang
-css/style.css   giao diện (responsive, có thanh điều hướng dưới trên mobile)
-js/data.js      dữ liệu mẫu: khu vực Hòa Lạc, danh mục, người dùng, tin, báo cáo, tin nhắn
-js/store.js     lớp API giả (window.api) – nơi duy nhất đọc/ghi dữ liệu
-js/app.js       router theo hash (#/...) và các trang
+index.html             khung trang
+css/style.css          giao diện
+js/config.js           khóa công khai Supabase, tên miền, tài khoản nhận chuyển khoản, banner đối tác
+js/data.js             dữ liệu tham chiếu: khu vực Hòa Lạc, danh mục, tình trạng (phần dữ liệu mẫu cũ không còn dùng)
+js/store.js            lớp dữ liệu window.api: đọc / ghi Supabase, realtime
+js/app.js              router theo hash (#/...) và các trang
+supabase/schema.sql    bảng, phân quyền (RLS), hàm máy chủ, kho ảnh, lịch tự ẩn tin
+supabase/HUONG-DAN.md  các bước cấu hình khi triển khai
+wrangler.jsonc         cấu hình Cloudflare Workers (đưa thư mục dist lên)
 ```
 
-## Nối backend sau này
+## Bảo mật
 
-Giao diện chỉ gọi `window.api`. Mỗi hàm trong `js/store.js` đã ghi chú endpoint REST tương ứng
-(`GET /listings`, `POST /listings/:id/sold`, `POST /admin/reports/:id`, ...). Khi có backend, thay thân các hàm này bằng `fetch()`
-(nên chuyển sang `async` và thêm `await` ở chỗ gọi trong `app.js`).
+- `js/config.js` chỉ chứa **publishable key** (khóa công khai). Không bao giờ đưa `service_role` / secret key hay API key của Resend vào repo.
+- Mọi quy tắc quan trọng (hạn mức tin, xác nhận thanh toán, kiểm duyệt, ai được sửa gì) chạy trong `supabase/schema.sql` trên máy chủ. Giao diện chỉ hiển thị.
