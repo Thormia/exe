@@ -1,0 +1,10 @@
+// Cấu hình Cloudflare Workers cho web tĩnh ReMarket.
+// Bước build tạo thư mục dist chỉ chứa file của web (không có idea.docx, README...),
+// rồi wrangler deploy đưa thư mục đó lên làm static assets.
+{
+  "name": "exe",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}
