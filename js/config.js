@@ -13,6 +13,6 @@ window.REMARKET_CONFIG = {
   bank: {
     name: 'MB Bank',
     account: '0904760286',
-    holder: 'Duy',  // nên đổi thành họ tên đầy đủ in hoa, không dấu, đúng như trên app ngân hàng
+    holder: 'NGUYEN QUANG DUY',
   },
 };
