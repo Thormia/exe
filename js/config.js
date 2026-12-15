@@ -11,8 +11,8 @@ window.REMARKET_CONFIG = {
   // Mẫu: { name: 'Tên cửa hàng', phone: '09xx xxx xxx', ad: 'Nội dung ngắn', color: ['#0ea5e9', '#2563eb'], icon: '🖨' }
   advertisers: [],
   bank: {
-    name: '',      // VD: 'MB Bank'
-    account: '',   // VD: '0123456789'
-    holder: '',    // VD: 'NGUYEN VAN A'
+    name: 'MB Bank',
+    account: '0904760286',
+    holder: 'Duy',  // nên đổi thành họ tên đầy đủ in hoa, không dấu, đúng như trên app ngân hàng
   },
 };
