@@ -1,0 +1,2 @@
+# build.sh chạy trên máy Linux của Cloudflare: luôn giữ xuống dòng kiểu LF
+*.sh text eol=lf

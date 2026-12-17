@@ -86,21 +86,54 @@
   function toast(msg, kind) {
     const t = document.createElement('div');
     t.className = 'toast ' + (kind || '');
-    t.textContent = msg;
+    const mood = kind === 'ok' ? 'happy' : kind === 'err' ? 'cry' : 'sad';
+    t.innerHTML = `<span class="toast-coc">${window.cocSVG ? cocSVG(mood) : ''}</span><span>${esc(msg)}</span>`;
     document.getElementById('toasts').appendChild(t);
     setTimeout(() => t.classList.add('out'), 2600);
     setTimeout(() => t.remove(), 3000);
   }
 
-  function modal(title, bodyHtml, onMount) {
+  // Mọi popup đều có Cóc Nghèo ngồi trên mép; mood: sad | happy | worry | cry | shock
+  function modal(title, bodyHtml, onMount, mood) {
     const root = document.getElementById('modal-root');
-    root.innerHTML = `<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true">
+    root.innerHTML = `<div class="modal-bg"><div class="modal-shell">
+      <button type="button" class="modal-coc" aria-label="Cóc Nghèo" title="Cóc Nghèo">${window.cocSVG ? cocSVG(mood || 'sad') : ''}</button>
+      <div class="modal" role="dialog" aria-modal="true">
       <div class="modal-head"><h3>${title}</h3><button class="icon-btn" data-close aria-label="Đóng">✕</button></div>
-      <div class="modal-body">${bodyHtml}</div></div></div>`;
-    const close = () => { root.innerHTML = ''; };
-    root.querySelector('.modal-bg').addEventListener('click', e => { if (e.target.classList.contains('modal-bg') || e.target.hasAttribute('data-close')) close(); });
+      <div class="modal-body">${bodyHtml}</div></div></div></div>`;
+    let onClose = null;
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    const close = () => { document.removeEventListener('keydown', onKey); root.innerHTML = ''; if (onClose) { const f = onClose; onClose = null; f(); } };
+    document.addEventListener('keydown', onKey);
+    root.querySelector('.modal-bg').addEventListener('click', e => { if (e.target.classList.contains('modal-bg') || e.target.closest('[data-close]')) close(); });
+    const cocBtn = root.querySelector('.modal-coc');
+    cocBtn.onclick = () => {
+      if (window.cocSound) cocSound.croak();
+      cocBtn.classList.remove('hop'); void cocBtn.offsetWidth; cocBtn.classList.add('hop');
+    };
+    close.onClose = f => { onClose = f; };
     if (onMount) onMount(root.querySelector('.modal'), close);
     return close;
+  }
+
+  // Hộp xác nhận theo theme (thay confirm() của trình duyệt) – trả về Promise<boolean>
+  function confirmBox(text, opts) {
+    opts = opts || {};
+    return new Promise(resolve => {
+      let done = false;
+      const finish = v => { if (!done) { done = true; resolve(v); } };
+      modal(opts.title || 'Chắc chưa đó?', `
+        <p class="confirm-text">${esc(text)}</p>
+        <div class="confirm-actions">
+          <button type="button" class="btn ghost" data-no>${esc(opts.cancel || 'Thôi, để cóc nghĩ lại')}</button>
+          <button type="button" class="btn ${opts.danger ? 'danger' : 'primary'}" data-yes>${esc(opts.ok || 'Đồng ý')}</button>
+        </div>`, (m, close) => {
+        close.onClose(() => finish(false));
+        m.querySelector('[data-no]').onclick = () => close();
+        m.querySelector('[data-yes]').onclick = () => { finish(true); close(); };
+        setTimeout(() => m.querySelector('[data-no]').focus(), 50);
+      }, opts.mood || (opts.danger ? 'cry' : 'worry'));
+    });
   }
 
   function guard(fn) {
@@ -135,25 +168,26 @@
     const unreadN = notifs.filter(n => !n.read).length;
     document.getElementById('header').innerHTML = `
       <div class="container header-inner">
-        <a href="#/" class="logo"><span class="logo-mark">♻</span><span>ReMarket</span></a>
-        <a class="cluster-pill" href="#/search" title="ReMarket giai đoạn đầu phục vụ khu vực Hòa Lạc">📍 Hòa Lạc</a>
+        <a href="#/" class="logo"><img class="logo-mark" src="assets/logo-coc.svg" alt=""><span>Re<b>Market</b></span></a>
+        <a class="cluster-pill" href="#/search" title="ReMarket giai đoạn đầu phục vụ khu vực Hòa Lạc">${ico('pin')} Hòa Lạc</a>
         <form class="search" id="headerSearch">
           <input name="q" placeholder="Tìm quạt, bàn học, tai nghe, giáo trình..." value="${esc(currentQuery().q || '')}" autocomplete="off">
-          <button aria-label="Tìm">🔍</button>
+          <button aria-label="Tìm">${ico('search')}</button>
         </form>
         <nav class="header-actions">
-          ${admin ? '<a href="#/admin" class="hdr-link">🛡 Kiểm duyệt</a>' : ''}
-          <a href="#/cho-tang" class="hdr-link hide-sm">🎁 Cho tặng</a>
-          <a href="#/pricing" class="hdr-link hide-sm">💎 Bảng giá</a>
+          <button class="icon-btn theme-btn" id="themeBtn" title="Đổi giao diện sáng / tối" aria-label="Đổi giao diện sáng / tối"><span class="ic-moon">${ico('moon')}</span><span class="ic-sun">${ico('sun')}</span></button>
+          ${admin ? `<a href="#/admin" class="hdr-link">${ico('shield')} Kiểm duyệt</a>` : ''}
+          <a href="#/cho-tang" class="hdr-link hide-sm">${ico('gift')} Cho tặng</a>
+          <a href="#/pricing" class="hdr-link hide-sm">${ico('gem')} Bảng giá</a>
           ${me ? `<div class="menu-wrap">
-            <button class="icon-btn" id="bellBtn" title="Thông báo">🔔${unreadN ? `<span class="dot">${unreadN}</span>` : ''}</button>
+            <button class="icon-btn" id="bellBtn" title="Thông báo">${ico('bell')}${unreadN ? `<span class="dot">${unreadN}</span>` : ''}</button>
             <div class="menu notif-menu" id="bellMenu">
               <div class="menu-head notif-head">Thông báo ${unreadN ? `<button class="link-btn small" id="readAll">Đánh dấu đã đọc</button>` : ''}</div>
               ${notifs.length ? notifs.slice(0, 6).map(notifRow).join('') : '<div class="small muted pad">Chưa có thông báo.</div>'}
               <a href="#/notifications" class="menu-foot">Xem tất cả thông báo</a>
             </div></div>
-            <a href="#/chat" class="icon-btn hide-sm" title="Tin nhắn">💬${unread ? `<span class="dot">${unread}</span>` : ''}</a>` : ''}
-          ${admin ? '' : '<a href="#/post" class="btn primary hide-sm">+ Đăng tin</a>'}
+            <a href="#/chat" class="icon-btn hide-sm" title="Tin nhắn">${ico('chat')}${unread ? `<span class="dot">${unread}</span>` : ''}</a>` : ''}
+          ${admin ? '' : `<a href="#/post" class="btn primary hide-sm">${ico('plus')} Đăng bán</a>`}
           ${me ? `<div class="menu-wrap"><button class="avatar-btn" id="meBtn">${avatar(me)}</button>
             <div class="menu" id="meMenu">
               <div class="menu-head">${esc(me.name)}<div class="small muted">${esc(me.email)}</div></div>
@@ -169,14 +203,20 @@
       </div>`;
 
     document.getElementById('bottomNav').innerHTML = `
-      <a href="#/" data-nav="/">🏠<span>Trang chủ</span></a>
-      <a href="${me ? '#/notifications' : '#/login'}" data-nav="/notifications">🔔<span>Thông báo</span>${unreadN ? `<i class="dot">${unreadN}</i>` : ''}</a>
-      <a href="#/post" class="post" data-nav="/post">＋<span>Đăng</span></a>
-      <a href="#/chat" data-nav="/chat">💬<span>Tin nhắn</span>${unread ? `<i class="dot">${unread}</i>` : ''}</a>
-      <a href="${me ? (admin ? '#/admin' : '#/me') : '#/login'}" data-nav="${admin ? '/admin' : '/me'}">👤<span>${admin ? 'Kiểm duyệt' : 'Tôi'}</span></a>`;
+      <a href="#/" data-nav="/">${ico('home')}<span>Trang chủ</span></a>
+      <a href="${me ? '#/notifications' : '#/login'}" data-nav="/notifications">${ico('bell')}<span>Thông báo</span>${unreadN ? `<i class="dot">${unreadN}</i>` : ''}</a>
+      <a href="#/post" class="post" data-nav="/post">${ico('plus')}<span>Đăng</span></a>
+      <a href="#/chat" data-nav="/chat">${ico('chat')}<span>Tin nhắn</span>${unread ? `<i class="dot">${unread}</i>` : ''}</a>
+      <a href="${me ? (admin ? '#/admin' : '#/me') : '#/login'}" data-nav="${admin ? '/admin' : '/me'}">${ico('user')}<span>${admin ? 'Kiểm duyệt' : 'Tôi'}</span></a>`;
     const p = currentPath();
     document.querySelectorAll('#bottomNav a').forEach(a => { if (a.dataset.nav === '/' ? p === '/' : p.startsWith(a.dataset.nav)) a.classList.add('active'); });
 
+    document.getElementById('themeBtn').onclick = () => {
+      const light = document.documentElement.dataset.theme !== 'light';
+      if (light) document.documentElement.dataset.theme = 'light'; else delete document.documentElement.dataset.theme;
+      document.querySelector('meta[name=theme-color]').content = light ? '#f5f3fb' : '#07070d';
+      try { localStorage.setItem('rm-theme', light ? 'light' : 'dark'); } catch (e) {}
+    };
     document.getElementById('headerSearch').onsubmit = e => {
       e.preventDefault();
       go('/search' + qs({ q: e.target.q.value.trim() }));
@@ -198,6 +238,35 @@
   document.addEventListener('click', () => { ['meMenu', 'bellMenu'].forEach(id => { const m = document.getElementById(id); if (m) m.classList.remove('open'); }); });
 
   const notifIcon = { status: '📌', report: '🚩', pay: '💳', system: '📣' };
+
+  // Bong bóng giải thích cho dấu ?: rê chuột hiện, chạm để bật / tắt, tự né mép màn hình
+  let tipEl = null, tipFor = null;
+  function hideTip() { if (tipEl) tipEl.remove(); tipEl = null; if (tipFor) tipFor.classList.remove('on'); tipFor = null; }
+  function showTip(btn) {
+    if (tipFor === btn) return;
+    hideTip();
+    tipFor = btn; btn.classList.add('on');
+    tipEl = document.createElement('div');
+    tipEl.className = 'tip-pop';
+    tipEl.textContent = btn.dataset.tip;
+    document.body.appendChild(tipEl);
+    const r = btn.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    const x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    const above = r.top - h - 10 > 8;
+    tipEl.style.left = x + 'px';
+    tipEl.style.top = (above ? r.top - h - 10 : r.bottom + 10) + 'px';
+    tipEl.style.setProperty('--ax', (r.left + r.width / 2 - x) + 'px');
+    tipEl.classList.add(above ? 'up' : 'down');
+  }
+  document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && e.target.closest && e.target.closest('.tip')) showTip(e.target.closest('.tip')); });
+  document.addEventListener('pointerout', e => { if (e.pointerType === 'mouse' && tipFor && e.target.closest && e.target.closest('.tip') === tipFor && !tipFor.contains(e.relatedTarget)) hideTip(); });
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('.tip');
+    if (t) { e.preventDefault(); e.stopPropagation(); if (tipFor === t) hideTip(); else showTip(t); return; }
+    hideTip();
+  }, true);
+  window.addEventListener('scroll', hideTip, { passive: true });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
   function notifRow(n) {
     return `<a href="${esc(n.link || '#/notifications')}" class="notif ${n.read ? '' : 'unread'}" data-nid="${n.id}">
       <span class="notif-ic k-${n.kind}">${notifIcon[n.kind] || '🔔'}</span>
@@ -216,7 +285,7 @@
   function sellerContact(u, listingId) {
     const phone = u.phone && u.showPhone ? u.phone : '';
     return `<div class="contact">
-      ${listingId ? `<button type="button" class="btn primary" data-chat="${listingId}">💬 Nhắn tin người bán</button>` : ''}
+      ${listingId ? `<button type="button" class="btn primary" data-chat="${listingId}">${ico('chat')} Nhắn tin người bán</button>` : ''}
       ${phone ? `<button type="button" class="btn call" data-phone="${esc(phone)}">📞 <span>${esc(phone.slice(0, 4) + ' ' + phone.slice(4, 7))} ***</span><small>Bấm để hiện số</small></button>` : ''}
     </div>`;
   }
@@ -238,8 +307,8 @@
   function featuredBlock() {
     const me = api.currentUser();
     const fs = api.featuredListings();
-    const cta = `<a href="#/pricing" class="feat-cta"><span class="pc-ic">⚡</span><b>Vị trí ưu tiên còn trống</b><span class="small">Tin của bạn hiển thị ở đây chỉ ${money(P.featured.price)}/${P.featured.days} ngày</span><span class="btn small primary">Xem bảng giá</span></a>`;
-    const head = `<div class="section-head"><h2>⚡ Tin ưu tiên</h2><a href="#/pricing">Đưa tin lên đây – ${money(P.featured.price)}/${P.featured.days} ngày →</a></div>`;
+    const cta = `<a href="#/pricing" class="feat-cta"><span class="pc-ic">${ico('bolt')}</span><b>Vị trí ưu tiên còn trống</b><span class="small">Tin của bạn hiển thị ở đây chỉ ${money(P.featured.price)}/${P.featured.days} ngày</span><span class="btn small primary">Xem bảng giá</span></a>`;
+    const head = `<div class="section-head"><h2>${ico('bolt')} Tin ưu tiên</h2><a href="#/pricing">Đưa tin lên đây – ${money(P.featured.price)}/${P.featured.days} ngày →</a></div>`;
     if (!fs.length) return `<section class="section">${head}<div class="featured">${cta}</div></section>`;
     const big = fs[0];
     const small = fs.slice(1, 5);
@@ -276,7 +345,7 @@
       <span class="ad-tag">Quảng cáo · Đối tác</span><span class="ad-ic">${p.icon}</span>
       <b>${esc(p.ad)}</b><span class="ad-name">${esc(p.name)}</span><span class="ad-phone">☎ ${esc(p.phone)}</span></a>`;
   }
-  const adSlot = side => `<a href="#/pricing?banner=${side}" class="ad-slot"><b>🪧 Banner đối tác</b><span>${money(P.banner.price)}/${P.banner.unit}/vị trí</span><span class="small">160 × 600 px</span></a>`;
+  const adSlot = side => `<a href="#/pricing?banner=${side}" class="ad-slot"><b>${ico('banner')} Banner đối tác</b><span>${money(P.banner.price)}/${P.banner.unit}/vị trí</span><span class="small">160 × 600 px</span></a>`;
   function renderSideAds(show) {
     const ps = R.advertisers;
     document.getElementById('adLeft').innerHTML = show ? (ps[0] ? adCard(ps[0]) : adSlot('left')) : '';
@@ -303,7 +372,7 @@
     const cl = R.cluster(CID);
     const map = L.map(el, { scrollWheelZoom: false }).setView(opts.center || cl.center, opts.zoom || cl.zoom);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
-    if (!opts.single) cl.areas.forEach(a => L.circle([a.lat, a.lng], { radius: 280, color: '#0f8a5f', weight: 1, fillOpacity: 0.07 }).addTo(map).bindTooltip(a.name));
+    if (!opts.single) cl.areas.forEach(a => L.circle([a.lat, a.lng], { radius: 280, color: '#00e5ff', weight: 1, fillOpacity: 0.07 }).addTo(map).bindTooltip(a.name));
     (cl.landmarks || []).forEach(m => L.marker([m.lat, m.lng], { icon: L.divIcon({ className: 'pin-lm', html: '🏫', iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(map).bindTooltip(m.name));
     listings.forEach(l => {
       const ll = opts.single ? opts.center : listingLatLng(l);
@@ -313,7 +382,7 @@
         .addTo(map)
         .bindPopup(`<a href="#/item/${l.id}" class="map-pop"><b>${esc(l.title)}</b><br>${priceLabel(l)}<br><small>📍 ${esc(areaName(l.area))}</small></a>`);
     });
-    if (opts.single) L.circle(opts.center, { radius: 300, color: '#0f8a5f', weight: 1, fillOpacity: 0.1 }).addTo(map);
+    if (opts.single) L.circle(opts.center, { radius: 300, color: '#00e5ff', weight: 1, fillOpacity: 0.1 }).addTo(map);
     maps.push(map);
     return map;
   }
@@ -327,51 +396,71 @@
     const free = api.searchListings({ type: 'free', sort: 'near' }).slice(0, 4);
     const all = api.searchListings({ includeFree: true });
 
-    const slides = [
-      ['s-green', `<h1>Đồ cũ ở <span class="hl">Hòa Lạc</span>,<br>tìm gần – bán nhanh – tặng dễ.</h1>
-        <p class="lead">Mua, bán, trao đổi và cho tặng đồ đã qua sử dụng giữa sinh viên, người đi làm và cư dân Hòa Lạc. Gặp trực tiếp, kiểm tra tận tay rồi mới trả tiền.</p>
-        <div class="hero-stats">
-          <div><b>${st.active}</b><span>tin đang hiển thị</span></div>
-          <div><b>${st.free}</b><span>món cho tặng</span></div>
-          <div><b>${st.users}</b><span>người dùng</span></div>
-          <div><b>${st.done}</b><span>đã bán / cho tặng</span></div>
-        </div>`],
-      ['s-orange', `<span class="slide-tag">Đăng tin</span><h2>Mỗi tài khoản có ${P.freePosts} tin miễn phí</h2>
-        <p class="lead">Tin cho tặng luôn miễn phí, không tính vào hạn mức. Cần bán thêm? Chỉ <b>${money(P.extraPosts.price)} cho ${P.extraPosts.posts} tin</b>. ReMarket không thu hoa hồng trên giá món đồ.</p><a href="#/post" class="btn light">+ Đăng tin ngay</a>`],
-      ['s-purple', `<span class="slide-tag">Tin ưu tiên</span><h2>Hiển thị nổi bật chỉ ${money(P.featured.price)}/${P.featured.days} ngày</h2>
-        <p class="lead">Lên ô lớn trang chủ và đầu kết quả tìm kiếm. Đẩy tin lên đầu mục Mới đăng chỉ ${money(P.bump.price)}/lượt.</p><a href="#/pricing" class="btn light">Xem bảng giá</a>`],
-    ];
     const byArea = {};
     all.forEach(l => { byArea[l.area] = (byArea[l.area] || 0) + 1; });
     const q = me ? api.quota() : null;
+    const admin = api.isAdmin(me);
+    const used = q ? Math.max(0, P.freePosts - q.freeLeft) : 0;
+
+    const sellBox = me
+      ? (admin
+        ? `<div class="mb-user">${avatar(me, 'lg')}<div><b>Chào ${esc(me.name.split(' ').pop())}!</b><div class="small muted">Tài khoản quản trị</div></div></div>
+           <a href="#/admin" class="btn primary lg block">${ico('shield')} Vào trang kiểm duyệt</a>`
+        : `<div class="mb-user">${avatar(me, 'lg')}<div><b>Chào ${esc(me.name.split(' ').pop())}!</b><div class="small muted">${esc(me.school)} · ${esc(areaName(me.area))}</div></div></div>
+           ${!me.emailVerified ? '<a href="#/verify" class="notice warn">Xác thực email để bắt đầu đăng tin →</a>' : ''}
+           <div class="mb-quota"><span>Tin miễn phí</span><span class="mb-meter"><i style="width:${Math.round(used / P.freePosts * 100)}%"></i></span><b>${q.freeLeft}/${P.freePosts}</b>${q.credits ? `<span>+${q.credits}</span>` : ''}</div>
+           <a href="#/post" class="btn primary lg block">${ico('plus')} Đăng bán ngay</a>`)
+      : `<a href="#/post" class="btn primary lg block">${ico('plus')} Đăng bán ngay</a>
+         <div class="mb-links"><a href="#/register">Chưa có tài khoản? <b class="neon-pink">Tạo trong 1 phút</b></a><a href="#/login">Đăng nhập</a></div>`;
 
     return `
+    <section class="stage3d">
+      <div class="stage-canvas" id="stageCanvas"></div>
+      <div class="container stage-copy">
+        <span class="stage-kicker"><img src="assets/logo-coc.svg" alt="" width="20" height="20"> Chợ đồ cũ Hòa Lạc · 0đ hoa hồng</span>
+        <h1 class="stage-title"><span class="st-line">Đồ cũ</span><span class="st-line st-neon" data-text="lên đời">lên đời</span></h1>
+        <p class="stage-sub">Săn món hời từ khu trọ bên cạnh, hoặc dọn phòng ra tiền trong 60 giây.</p>
+        <div class="stage-cta">
+          <button type="button" class="btn buy lg" data-go-buy>${ico('cart')} Mua đồ</button>
+          <a href="#/post" class="btn primary lg">${ico('bolt')} Bán đồ</a>
+        </div>
+      </div>
+      <div class="toad-bubble" id="toadBubble" hidden></div>
+      <div class="stage-hint">👆 Chạm vào Cóc Nghèo – linh vật ReMarket</div>
+    </section>
     <div class="container">
-      <section class="hero2">
-        <div class="carousel" id="heroCarousel">
-          <div class="slides">${slides.map(([c, h], i) => `<div class="slide ${c} ${i ? '' : 'active'}">${h}</div>`).join('')}</div>
-          <button class="car-nav prev" data-dir="-1" aria-label="Trước">‹</button><button class="car-nav next" data-dir="1" aria-label="Sau">›</button>
-          <div class="car-dots">${slides.map((s, i) => `<button data-i="${i}" class="${i ? '' : 'on'}" aria-label="Banner ${i + 1}"></button>`).join('')}</div>
+      <section class="mb-hero" id="muaban">
+        <div class="mb-panel mb-buy">
+          <span class="mb-tag">${ico('cart')} Mua</span>
+          <h2>Săn đồ cũ <span class="neon-cyan">giá hời</span><br>quanh Hòa Lạc</h2>
+          <p class="lead">Đồ thật, ảnh thật, người bán ngay khu trọ bên cạnh. Gặp mặt, kiểm tra tận tay rồi mới trả tiền.</p>
+          <form class="hero-search" id="heroSearch">
+            <input name="q" placeholder="Bạn đang tìm gì? Quạt, tai nghe, giáo trình..." autocomplete="off">
+            <button class="btn buy">${ico('search')} Tìm</button>
+          </form>
+          <div class="quick-cats">
+            ${R.categories.map(c => `<a href="#/search${qs({ cat: c.id })}" class="qc">${ico(catIco[c.id] || 'tag')} ${esc(c.name)}</a>`).join('')}
+            <a href="#/cho-tang" class="qc">${ico('gift')} Đồ 0đ</a>
+          </div>
+          <div class="mb-stats">
+            <div><b class="neon-cyan">${st.active}</b><span>tin đang bán</span></div>
+            <div><b>${st.free}</b><span>món cho tặng</span></div>
+            <div><b>${st.users}</b><span>người dùng</span></div>
+            <div><b>${st.done}</b><span>đã chốt đơn</span></div>
+          </div>
         </div>
-        <div class="hero-card">
-          ${me ? `<div class="hc-user">${avatar(me, 'lg')}<div><b>Chào ${esc(me.name.split(' ').pop())}!</b>
-            <div class="small">${esc(me.school)} · ${esc(areaName(me.area))}</div>${emailBadge(me)}</div></div>
-            ${!me.emailVerified ? '<a href="#/verify" class="notice warn">Xác thực email để bắt đầu đăng tin →</a>' : ''}
-            ${api.isAdmin(me) ? `<a href="#/admin" class="btn primary block">🛡 Vào trang kiểm duyệt</a>` : `
-            <div class="small muted">📝 Tài khoản còn <b>${q.freeLeft}/${P.freePosts}</b> tin miễn phí${q.credits ? ` · ${q.credits} lượt đã mua` : ''} · cho tặng không tính</div>
-            <a href="#/post" class="btn primary block">+ Đăng tin mới</a>
-            <a href="#/me" class="btn ghost block">Quản lý tin của tôi</a>`}`
-          : `<h3>Bắt đầu trong 1 phút</h3>
-            <ol class="steps-mini"><li>Đăng ký bằng email, không bắt buộc email trường</li><li>Xác thực email</li><li>Đăng ${P.freePosts} tin bán miễn phí; cho tặng không giới hạn</li></ol>
-            <a href="#/register" class="btn primary block">Tạo tài khoản</a>
-            <a href="#/login" class="btn ghost block">Đăng nhập</a>`}
+        <div class="mb-panel mb-sell">
+          <span class="mb-tag">${ico('bolt')} Bán</span>
+          <h2>Dọn phòng,<br><span class="neon-pink">ra tiền</span> trong 60 giây</h2>
+          <p class="lead">Chụp ảnh – đặt giá – đăng. ${P.freePosts} tin miễn phí, <b>0đ hoa hồng</b>.</p>
+          <div class="mb-sell-modes">
+            <a href="#/post${qs({ type: 'sell' })}" class="mb-mode"><b>${ico('coin')} Bán</b><span>Ra tiền nhanh</span></a>
+            <a href="#/post${qs({ type: 'trade' })}" class="mb-mode"><b>${ico('swap')} Đổi</b><span>Đổi món khác</span></a>
+            <a href="#/post${qs({ type: 'free' })}" class="mb-mode"><b>${ico('gift')} Tặng</b><span>Không tính lượt</span></a>
+          </div>
+          ${sellBox}
+          <div class="mb-links"><a href="#/pricing">${ico('up')} Đẩy tin lên top từ ${money(P.bump.price)}</a>${me && !admin ? '<a href="#/me">Quản lý tin của tôi →</a>' : ''}</div>
         </div>
-      </section>
-
-      <section class="cats">
-        ${R.categories.map(c => `<a href="#/search${qs({ cat: c.id })}" class="cat"><span class="cat-ic" style="background:${c.color[0]}">${c.icon}</span><span>${c.name}</span></a>`).join('')}
-        <a href="#/cho-tang" class="cat"><span class="cat-ic" style="background:#d1fae5">🎁</span><span>Cho tặng</span></a>
-        <a href="#/search${qs({ type: 'trade' })}" class="cat"><span class="cat-ic" style="background:#fef3c7">🔁</span><span>Trao đổi</span></a>
       </section>
 
       ${featuredBlock()}
@@ -380,19 +469,19 @@
 
       <div class="duo">
         <section class="section">
-          <div class="section-head"><h2>📍 Gợi ý gần bạn</h2><a href="#/search${qs({ sort: 'priority' })}">Xem tất cả →</a></div>
+          <div class="section-head"><h2>${ico('pin')} Gợi ý gần bạn</h2><a href="#/search${qs({ sort: 'priority' })}">Xem tất cả →</a></div>
           <p class="muted small sub">Ưu tiên tin ưu tiên, cùng khu trọ, cùng trường và khoảng cách gần.</p>
           ${grid(near)}
         </section>
         <section class="section">
-          <div class="section-head"><h2>🆕 Mới đăng</h2><a href="#/search${qs({ sort: 'new' })}">Xem tất cả →</a></div>
+          <div class="section-head"><h2>${ico('sparkle')} Mới đăng</h2><a href="#/search${qs({ sort: 'new' })}">Xem tất cả →</a></div>
           <p class="muted small sub">Tin vừa đăng hoặc vừa được đẩy lên.</p>
           ${grid(fresh)}
         </section>
       </div>
 
       <section class="section">
-        <div class="section-head"><h2>🗺 Bản đồ đồ cũ khu Hòa Lạc</h2><span class="small muted">${esc(cl.address)}</span></div>
+        <div class="section-head"><h2>${ico('map')} Bản đồ đồ cũ khu Hòa Lạc</h2><span class="small muted">${esc(cl.address)}</span></div>
         <div class="map-wrap">
           <div class="map-main">
             <div class="seg map-tabs">
@@ -412,47 +501,28 @@
       </section>
 
       ${free.length ? `<section class="section">
-        <div class="section-head"><h2>🎁 Cho tặng 0đ</h2><a href="#/cho-tang">Vào mục Cho tặng →</a></div>
+        <div class="section-head"><h2>${ico('gift')} Cho tặng 0đ</h2><a href="#/cho-tang">Vào mục Cho tặng →</a></div>
         ${grid(free)}
       </section>` : ''}
 
-      <section class="section">
-        <div class="section-head"><h2>💎 Dịch vụ trả phí</h2><a href="#/pricing">Xem bảng giá chi tiết →</a></div>
-        ${pricingCards()}
-      </section>
-
-      <section class="section how">
-        <h2>ReMarket hoạt động thế nào?</h2>
-        <div class="how-grid">
-          ${[
-            ['📝', 'Đăng ký bằng email', 'Sinh viên, người đi làm hay cư dân đều dùng được, chỉ cần xác thực email.'],
-            ['📸', 'Đăng tin chuẩn', `Ảnh thật, giá, tình trạng, lỗi nếu có, khu vực. Tin hiển thị ngay, kiểm duyệt sau.`],
-            ['🔎', 'Tìm đồ gần', 'Lọc theo khu trọ, danh mục, giá, tình trạng; xem trên bản đồ.'],
-            ['💬', 'Nhắn tin, hẹn gặp', 'Hai bên tự thỏa thuận chỗ gặp, cách kiểm tra và thanh toán.'],
-            ['🤝', 'Kiểm tra rồi trả tiền', 'ReMarket không giữ tiền, không giao hàng. Không chuyển cọc cho người lạ.'],
-            ['✔', 'Cập nhật đã bán', `Chỉ người bán đổi trạng thái. Tin không cập nhật sau ${R.listingDays} ngày sẽ tự ẩn.`],
-          ].map(([i, t, d], n) => `<div class="how-step"><span class="how-n">${n + 1}</span><div class="how-ic">${i}</div><b>${t}</b><p>${d}</p></div>`).join('')}
-        </div>
+      <section class="trust-strip">
+        <div><span class="ti">${ico('handshake')}</span><div><b>Gặp mặt, kiểm tra rồi trả</b><span>ReMarket không giữ tiền, không chuyển cọc cho người lạ.</span></div></div>
+        <div><span class="ti">${ico('coin')}</span><div><b>0đ hoa hồng</b><span>${P.freePosts} tin miễn phí mỗi tài khoản, cho tặng không giới hạn.</span></div></div>
+        <div><span class="ti">${ico('chat')}</span><div><b>Chat ngay trên web</b><span>Số điện thoại chỉ hiện khi người bán cho phép.</span></div></div>
+        <div><span class="ti">${ico('broom')}</span><div><b>Tin luôn mới</b><span>Tin quá ${R.listingDays} ngày không cập nhật sẽ tự ẩn.</span></div></div>
       </section>
     </div>`;
   }
   function mountHome() {
-    // Banner xoay
-    const car = document.getElementById('heroCarousel');
-    const slides = car.querySelectorAll('.slide');
-    const dots = car.querySelectorAll('.car-dots button');
-    let cur = 0;
-    const show = i => {
-      cur = (i + slides.length) % slides.length;
-      slides.forEach((s, k) => s.classList.toggle('active', k === cur));
-      dots.forEach((d, k) => d.classList.toggle('on', k === cur));
+    const goBuy = document.querySelector('[data-go-buy]');
+    if (goBuy) goBuy.onclick = () => {
+      document.getElementById('muaban').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(() => document.querySelector('#heroSearch input').focus({ preventScroll: true }), 500);
     };
-    const start = () => { clearInterval(heroTimer); heroTimer = setInterval(() => show(cur + 1), 5000); };
-    dots.forEach(d => d.onclick = () => { show(Number(d.dataset.i)); start(); });
-    car.querySelectorAll('.car-nav').forEach(b => b.onclick = () => { show(cur + Number(b.dataset.dir)); start(); });
-    car.onmouseenter = () => clearInterval(heroTimer);
-    car.onmouseleave = start;
-    start();
+    document.getElementById('heroSearch').onsubmit = e => {
+      e.preventDefault();
+      go('/search' + qs({ q: e.target.q.value.trim() }));
+    };
 
     bindContact($app);
     bindBuy($app);
@@ -485,17 +555,21 @@
   }
 
   // ---------- Bảng giá & thanh toán ----------
+  // Dấu ? nhỏ: rê chuột (máy tính) hoặc chạm (điện thoại) để xem giải thích thêm
+  const tip = text => `<button type="button" class="tip" aria-label="Giải thích" data-tip="${esc(text)}">?</button>`;
+
   function pricingCards() {
     const items = [
-      ['📝', 'Mua thêm tin', money(P.extraPosts.price), `/ gói ${P.extraPosts.posts} tin`, `Mỗi tài khoản có ${P.freePosts} tin miễn phí; tin cho tặng không tính. Hết lượt thì mua thêm theo gói.`, 'posts', 'Mua gói'],
-      ['🔝', 'Đẩy tin', money(P.bump.price), '/ lượt', 'Làm mới tin, đưa bài lên đầu mục “Mới đăng”.', 'bump', 'Chọn tin để đẩy'],
-      ['⚡', 'Tin ưu tiên', money(P.featured.price), `/ ${P.featured.days} ngày`, 'Hiển thị nổi bật có thời hạn: ô lớn trang chủ và đầu kết quả tìm kiếm.', 'featured', 'Chọn tin'],
-      ['🪧', 'Banner đối tác', money(P.banner.price), `/ ${P.banner.unit} / vị trí`, 'Dành cho cửa hàng, doanh nghiệp địa phương. Quảng cáo nằm riêng, không lẫn vào tin đồ cũ.', 'banner', 'Đặt banner'],
+      ['file', 'Mua thêm tin', money(P.extraPosts.price), `/ ${P.extraPosts.posts} tin`, 'Khi hết tin miễn phí', `Mỗi tài khoản có ${P.freePosts} tin bán / trao đổi miễn phí. Hết lượt thì mua gói ${P.extraPosts.posts} tin. Lượt đã mua không hết hạn; sửa tin và gia hạn tin không tốn lượt.`, 'posts', 'Mua gói'],
+      ['up', 'Đẩy tin', money(P.bump.price), '/ lượt', 'Lên đầu “Mới đăng”', 'Làm mới thời gian đăng, đưa tin lên đầu mục “Mới đăng” trên trang chủ và kết quả sắp xếp theo mới nhất.', 'bump', 'Chọn tin'],
+      ['bolt', 'Tin ưu tiên', money(P.featured.price), `/ ${P.featured.days} ngày`, 'Ô lớn trang chủ', `Tin hiện ở khu “Tin ưu tiên” trang chủ (ô lớn) và được ưu tiên đầu kết quả tìm kiếm trong ${P.featured.days} ngày. Mua thêm sẽ cộng dồn thời gian.`, 'featured', 'Chọn tin'],
+      ['banner', 'Banner đối tác', money(P.banner.price), `/ ${P.banner.unit}`, 'Cho cửa hàng địa phương', `Banner hiển thị hai bên trang (mỗi vị trí ${money(P.banner.price)}/${P.banner.unit}), gắn nhãn “Quảng cáo”, tách riêng khỏi tin đồ cũ cá nhân. Dành cho quán in, sửa đồ, chuyển trọ, vệ sinh phòng quanh Hòa Lạc.`, 'banner', 'Đặt banner'],
     ];
-    return `<div class="price-grid">${items.map(([ic, t, pr, unit, d, k, btn]) => `<div class="price-card ${k === 'featured' ? 'best' : ''}">
-      <div class="pc-ic">${ic}</div><b>${t}</b>
-      <div><span class="price">${pr}</span> <span class="muted small">${unit}</span></div>
-      <p class="small muted">${d}</p>
+    return `<div class="price-grid">${items.map(([ic, t, pr, unit, short, more, k, btn]) => `<div class="price-card ${k === 'featured' ? 'best' : ''}">
+      ${k === 'featured' ? '<em>Nổi bật nhất</em>' : ''}
+      <div class="pc-top"><span class="pc-ic">${ico(ic)}</span><b>${t}</b>${tip(more)}</div>
+      <div class="pc-price"><span class="price">${pr}</span><span class="muted small">${unit}</span></div>
+      <p class="pc-short">${short}</p>
       <button class="btn ${k === 'featured' ? 'primary' : 'ghost'} block small" data-buy="${k}">${btn}</button></div>`).join('')}</div>`;
   }
 
@@ -527,7 +601,7 @@
         m.querySelector('#payDone').onclick = () => { close(); if (after) after(); };
         toast('Đã tạo yêu cầu thanh toán, chờ xác nhận chuyển khoản', 'ok');
       });
-    });
+    }, 'happy');
   }
   function openBuyPosts(after) {
     openCheckout(`Gói thêm ${P.extraPosts.posts} tin đăng`, P.extraPosts.price, 'posts', {}, after);
@@ -543,7 +617,7 @@
       ${l.boosted ? `<p class="small">Tin đang ưu tiên thêm ${timeLeft(l.boostUntil)} — mua thêm sẽ cộng dồn.</p>` : ''}
       <p class="small muted">Dịch vụ trả phí chỉ tăng mức hiển thị, không thay đổi trách nhiệm mô tả trung thực sản phẩm.</p>`, (m, close) => {
       m.querySelectorAll('.plan').forEach(b => b.onclick = () => { close(); buyService(b.dataset.kind, l); });
-    });
+    }, 'happy');
   }
   function buyService(kind, l) {
     openCheckout(`${serviceName(kind)} – ${l.title}`, P[kind].price, kind, { listingId: l.id }, render);
@@ -560,7 +634,7 @@
         close();
         buyService(kind, api.getListing(id));
       };
-    });
+    }, 'happy');
   }
   function openBannerForm(side) {
     modal('🪧 Đặt banner đối tác', `
@@ -583,7 +657,7 @@
         close();
         openCheckout(`Banner ${opts.side === 'right' ? 'bên phải' : 'bên trái'} ${opts.months} tháng`, P.banner.price * opts.months, 'banner', opts, renderHeader);
       };
-    });
+    }, 'happy');
   }
   function bindBuy(root) {
     root.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
@@ -600,35 +674,47 @@
     const q = me ? api.quota() : null;
     return `<div class="container page">
       <div class="pricing-hero">
-        <h1>💎 Bảng giá dịch vụ</h1>
-        <p class="muted">Người mua xem, tìm và liên hệ hoàn toàn miễn phí. Mỗi tài khoản có ${P.freePosts} tin bán / trao đổi miễn phí; tin cho tặng luôn miễn phí. Dịch vụ trả phí chỉ khi bạn cần đăng thêm hoặc tăng hiển thị.</p>
-        ${q && !api.isAdmin(me) ? `<div class="notice">📝 Tài khoản còn <b>${q.freeLeft}/${P.freePosts}</b> tin miễn phí · <b>${q.credits}</b> lượt đã mua · <a href="#/me?tab=payments">Lịch sử thanh toán</a></div>` : ''}
+        <h1>${ico('gem', 'h-ico')} Bảng giá</h1>
+        <p class="muted">Xem, tìm và nhắn tin <b>miễn phí</b>. Chỉ trả khi muốn đăng thêm hoặc nổi bật hơn.</p>
+        ${q && !api.isAdmin(me) ? `<div class="quota-pill">${ico('file')} Còn <b>${q.freeLeft}/${P.freePosts}</b> tin miễn phí${q.credits ? ` · <b>${q.credits}</b> lượt đã mua` : ''} <a href="#/me?tab=payments">Lịch sử ${ico('arrow')}</a></div>` : ''}
       </div>
+
+      <div class="free-row">
+        <div class="free-chip"><b>${P.freePosts} tin</b><span>miễn phí / tài khoản</span>${tip(`Mỗi tài khoản được đăng ${P.freePosts} tin bán hoặc trao đổi miễn phí. Sửa tin và gia hạn tin không tốn lượt.`)}</div>
+        <div class="free-chip"><b>0đ</b><span>tin cho tặng</span>${tip(`Tin cho tặng luôn miễn phí, không giới hạn và không tính vào ${P.freePosts} tin miễn phí.`)}</div>
+        <div class="free-chip"><b>0đ</b><span>hoa hồng</span>${tip('ReMarket không thu phí theo giá trị món đồ. Người mua trả tiền trực tiếp cho người bán.')}</div>
+        <div class="free-chip"><b>${R.listingDays} ngày</b><span>hiển thị / tin</span>${tip(`Tin không được cập nhật sau ${R.listingDays} ngày sẽ tự ẩn. Gia hạn miễn phí nếu món đồ vẫn còn.`)}</div>
+      </div>
+
+      <h2 class="pricing-sub">Dịch vụ trả phí ${tip('Thanh toán bằng chuyển khoản theo mã hướng dẫn. Dịch vụ được kích hoạt sau khi ReMarket xác nhận đã nhận tiền, thường trong vài giờ. Dịch vụ chỉ tăng mức hiển thị, không bảo đảm món đồ bán được.')}</h2>
       ${pricingCards()}
-      <section class="section panel">
-        <h3>Toàn bộ bảng giá</h3>
-        <table class="pay-table">
-          <tr><th>Dịch vụ</th><th>Đơn giá / chính sách</th><th>Ghi chú</th></tr>
-          <tr><td>Đăng cơ bản</td><td>${P.freePosts} tin bán / trao đổi miễn phí / tài khoản</td><td>Sửa tin và gia hạn tin không tốn lượt</td></tr>
-          <tr><td>Tin cho tặng</td><td>Miễn phí, không giới hạn</td><td>Không tính vào hạn mức ${P.freePosts} tin</td></tr>
-          <tr><td>Mua thêm tin</td><td>${money(P.extraPosts.price)} / gói ${P.extraPosts.posts} tin</td><td>Lượt đã mua không hết hạn</td></tr>
-          <tr><td>Đẩy tin</td><td>${money(P.bump.price)} / lượt</td><td>Lên đầu mục “Mới đăng”</td></tr>
-          <tr><td>Tin ưu tiên</td><td>${money(P.featured.price)} / ${P.featured.days} ngày</td><td>Hiển thị nổi bật có thời hạn</td></tr>
-          <tr><td>Banner đối tác</td><td>${money(P.banner.price)} / ${P.banner.unit} / vị trí</td><td>Bán quảng cáo, không bán gói cửa hàng trên sàn</td></tr>
-          <tr><td><b>Hoa hồng giao dịch</b></td><td><b>0đ</b></td><td>Không thu theo giá trị món đồ</td></tr>
-        </table>
-      </section>
-      <section class="section two-col">
-        <div class="panel"><h3>🪧 Dành cho cửa hàng & doanh nghiệp</h3>
-          <p class="muted small">Quán in, sửa đồ, chuyển trọ, vệ sinh phòng quanh Hòa Lạc có thể đặt banner hai bên trang (${money(P.banner.price)}/${P.banner.unit}/vị trí). Banner được tách khỏi danh mục tin đăng C2C để người dùng không nhầm với tin bán đồ cũ.</p>
-          <div class="btn-row"><button class="btn primary" data-buy="banner">Đặt banner</button></div>
-        </div>
-        <div class="panel"><h3>❓ Câu hỏi thường gặp</h3>
-          <p class="small"><b>Tin miễn phí tính thế nào?</b> Mỗi tài khoản được ${P.freePosts} tin bán hoặc trao đổi miễn phí. Tin cho tặng không tính vào hạn mức. Sửa tin và gia hạn tin không tốn lượt.</p>
-          <p class="small"><b>Tin có hết hạn không?</b> Tin không được cập nhật sau ${R.listingDays} ngày sẽ tự ẩn. Bạn gia hạn miễn phí nếu món đồ vẫn còn.</p>
-          <p class="small"><b>Thanh toán thế nào?</b> Chuyển khoản theo nội dung hướng dẫn; dịch vụ kích hoạt khi khoản thu được xác nhận.</p>
-        </div>
-      </section>
+
+      <div class="fold-list">
+        <details class="fold">
+          <summary>${ico('help')} Câu hỏi thường gặp</summary>
+          <div class="fold-body">
+            <p><b>Hết tin miễn phí thì sao?</b> Mua gói ${P.extraPosts.posts} tin giá ${money(P.extraPosts.price)}. Lượt đã mua không hết hạn.</p>
+            <p><b>Tin có hết hạn không?</b> Sau ${R.listingDays} ngày không cập nhật, tin tự ẩn. Gia hạn miễn phí.</p>
+            <p><b>Thanh toán thế nào?</b> Chuyển khoản đúng nội dung mã được cấp; quản trị viên xác nhận thì dịch vụ kích hoạt.</p>
+            <p><b>Tin vi phạm có được hoàn phí?</b> Không. Xem <a href="#/dieu-khoan">Điều khoản</a>.</p>
+          </div>
+        </details>
+        <details class="fold">
+          <summary>${ico('file')} Bảng giá chi tiết</summary>
+          <div class="fold-body table-wrap">
+            <table class="pay-table">
+              <tr><th>Dịch vụ</th><th>Giá</th><th>Ghi chú</th></tr>
+              <tr><td>Đăng cơ bản</td><td>${P.freePosts} tin miễn phí</td><td>Sửa, gia hạn không tốn lượt</td></tr>
+              <tr><td>Tin cho tặng</td><td>0đ</td><td>Không giới hạn</td></tr>
+              <tr><td>Mua thêm tin</td><td>${money(P.extraPosts.price)} / ${P.extraPosts.posts} tin</td><td>Không hết hạn</td></tr>
+              <tr><td>Đẩy tin</td><td>${money(P.bump.price)} / lượt</td><td>Lên đầu “Mới đăng”</td></tr>
+              <tr><td>Tin ưu tiên</td><td>${money(P.featured.price)} / ${P.featured.days} ngày</td><td>Cộng dồn khi mua thêm</td></tr>
+              <tr><td>Banner đối tác</td><td>${money(P.banner.price)} / ${P.banner.unit} / vị trí</td><td>Gắn nhãn “Quảng cáo”</td></tr>
+              <tr><td><b>Hoa hồng</b></td><td><b>0đ</b></td><td>Không thu theo giá món đồ</td></tr>
+            </table>
+          </div>
+        </details>
+      </div>
     </div>`;
   }
   function mountPricing(q) {
@@ -644,9 +730,9 @@
     return `<div class="container page">
       <section class="panel">
         <div class="results-head">
-          <div><h1>🎁 Cho tặng 0đ</h1>
+          <div><h1>${ico('gift', 'h-ico')} Cho tặng 0đ</h1>
             <p class="muted">Đồ còn dùng được, người đăng cho tặng miễn phí. Tin cho tặng luôn miễn phí và không tính vào hạn mức ${P.freePosts} tin của tài khoản.</p></div>
-          <a href="#/post?type=free" class="btn primary">+ Đăng đồ cho tặng</a>
+          <a href="#/post?type=free" class="btn primary">${ico('plus')} Đăng đồ cho tặng</a>
         </div>
         <div class="chips">${chip('area', '', 'Mọi khu vực')}${cl.areas.map(a => chip('area', a.id, '📍 ' + a.name)).join('')}</div>
         <div class="chips" style="margin-top:8px">${chip('cat', '', 'Mọi danh mục')}${R.categories.map(c => chip('cat', c.id, c.icon + ' ' + c.name)).join('')}</div>
@@ -664,7 +750,7 @@
     const ns = f ? all.filter(n => n.kind === f) : all;
     const filters = [['', 'Tất cả'], ['status', '📌 Tin đăng'], ['report', '🚩 Kiểm duyệt'], ['pay', '💳 Thanh toán'], ['system', '📣 Hệ thống']];
     return `<div class="container page narrow">
-      <div class="results-head"><h1>🔔 Thông báo</h1>${all.some(n => !n.read) ? '<button class="btn ghost small" id="readAll2">Đánh dấu tất cả đã đọc</button>' : ''}</div>
+      <div class="results-head"><h1>${ico('bell', 'h-ico')} Thông báo</h1>${all.some(n => !n.read) ? '<button class="btn ghost small" id="readAll2">Đánh dấu tất cả đã đọc</button>' : ''}</div>
       <div class="chips nf">${filters.map(([k, t]) => `<a href="#/notifications${qs({ f: k })}" class="chip ${f === k ? 'on' : ''}">${t}</a>`).join('')}</div>
       <div class="panel notif-list">${ns.length ? ns.map(notifRow).join('') : '<div class="empty">Không có thông báo nào.</div>'}</div>
     </div>`;
@@ -768,7 +854,7 @@
       else if (l.status === 'hidden') actions = `<a href="#/post?edit=${l.id}" class="btn primary">✏ Sửa tin để hiển thị lại</a>`;
       else if (l.status === 'sold') actions = `<button class="btn ghost" data-act="reopen">↺ Mở bán lại</button>`;
     } else if (l.status === 'available' && !admin) {
-      actions = `<button class="btn primary" data-act="chat">💬 Nhắn tin người bán</button>`;
+      actions = `<button class="btn primary" data-act="chat">${ico('chat')} Nhắn tin người bán</button>`;
     }
 
     return `<div class="container page">
@@ -795,7 +881,7 @@
           </div>
 
           <div class="panel">
-            <h3>🗺 Khu vực giao dịch</h3>
+            <h3>${ico('map')} Khu vực giao dịch</h3>
             <p class="small muted">📍 ${esc(areaName(l.area))}, ${esc(R.cluster(CID).address)} · Vị trí gần đúng – hãy hẹn gặp ở nơi công cộng. <a href="${gMapsLink((R.area(CID, l.area) || {}).lat + ',' + (R.area(CID, l.area) || {}).lng)}" target="_blank" rel="noopener">Xem trên Google Maps ↗</a></p>
             <div id="itemMap" class="map sm"></div>
           </div>
@@ -826,13 +912,14 @@
           </div>
 
           <div class="panel safety">
-            <b>🛡 Giao dịch an toàn</b>
+            <b>${ico('shield')} Giao dịch an toàn</b>
             <ul>
               <li>Hẹn gặp ở nơi công cộng: cổng trường, thư viện, căng tin.</li>
               <li>Kiểm tra kỹ hàng rồi mới trả tiền.</li>
               <li>Không chuyển khoản đặt cọc cho người lạ.</li>
               <li>ReMarket không giữ tiền và không bảo đảm chất lượng hàng; xác thực email không thay thế việc kiểm tra hàng.</li>
             </ul>
+            <p class="small muted legal-note">ReMarket là nền tảng trung gian, không sở hữu và không chịu trách nhiệm pháp lý về món đồ, quyền sở hữu hay giao dịch này. <a href="#/dieu-khoan">Điều khoản</a></p>
           </div>
         </aside>
       </div>
@@ -872,7 +959,7 @@
         toast(`Đã cập nhật: ${doneLabel(l).toLowerCase()} 🎉`, 'ok');
         render();
       });
-    });
+    }, 'happy');
   }
 
   function openReport(l) {
@@ -891,7 +978,7 @@
         toast('Cảm ơn bạn! Quản trị viên sẽ kiểm tra tin này trong 24 giờ.', 'ok');
         renderHeader();
       });
-    });
+    }, 'worry');
   }
 
   // ---------- Đăng / sửa tin ----------
@@ -952,7 +1039,10 @@
           <label>Khu vực giao dịch *<select name="area">${cl.areas.map(a => opt(a.id, a.name, l.area)).join('')}</select></label>
         </div>
 
-        <p class="small muted">Không đăng hàng cấm, hàng không rõ nguồn gốc, giấy tờ hoặc tài khoản mua bán trái phép. Tin vi phạm sẽ bị yêu cầu chỉnh sửa, ẩn hoặc gỡ; tái phạm có thể bị hạn chế quyền đăng.</p>
+        <div class="terms-box">
+          <label class="check"><input type="checkbox" name="commit" ${editing ? 'checked' : ''}> Tôi cam kết món đồ <b>thuộc quyền sở hữu hợp pháp của tôi</b>, không phải hàng cấm hay hàng không rõ nguồn gốc theo pháp luật Việt Nam, và tôi tự chịu trách nhiệm về tin đăng này.</label>
+          <p class="small muted">Tin vi phạm sẽ bị ẩn hoặc gỡ, tái phạm có thể bị khóa quyền đăng. Xem <a href="#/dieu-khoan" target="_blank">danh mục hàng cấm</a>.</p>
+        </div>
 
         <div class="form-actions">
           ${editing ? `<button type="button" class="btn danger ghost" id="delBtn">Xóa tin</button>` : '<span></span>'}
@@ -1023,6 +1113,7 @@
     };
     f.onsubmit = async e => {
       e.preventDefault();
+      if (!f.commit.checked) { toast('Bạn cần tick cam kết quyền sở hữu và hàng hợp pháp trước khi đăng.', 'err'); f.commit.closest('.terms-box').classList.add('shake'); setTimeout(() => f.commit.closest('.terms-box').classList.remove('shake'), 600); return; }
       try { await submitPost(); } catch (err) {
         toast(err.message, 'err');
         // Hết lượt miễn phí → mua gói 5.000đ/2 tin (chờ xác nhận chuyển khoản)
@@ -1032,9 +1123,9 @@
     };
 
     const del = document.getElementById('delBtn');
-    if (del) del.onclick = guard(() => {
-      if (!confirm('Xóa vĩnh viễn tin này? Ảnh của tin cũng bị xóa.')) return;
-      api.deleteListing(q.edit);
+    if (del) del.onclick = guard(async () => {
+      if (!await confirmBox('Xóa vĩnh viễn tin này? Ảnh của tin cũng bị xóa, không lấy lại được đâu.', { title: '🗑 Xóa tin đăng?', ok: 'Xóa luôn', danger: true })) return;
+      await api.deleteListing(q.edit);
       toast('Đã xóa tin');
       go('/me');
     });
@@ -1149,7 +1240,7 @@
         ${avatar(me, 'xl')}
         <div class="grow"><h1>${esc(me.name)}</h1><div>${emailBadge(me)}</div>
           <div class="small muted">${esc(me.school)} · ${esc(areaName(me.area))} · Hòa Lạc</div></div>
-        ${admin ? '<a href="#/admin" class="btn primary">🛡 Kiểm duyệt</a>' : '<a href="#/post" class="btn primary">+ Đăng tin</a>'}
+        ${admin ? `<a href="#/admin" class="btn primary">${ico('shield')} Kiểm duyệt</a>` : `<a href="#/post" class="btn primary">${ico('plus')} Đăng tin</a>`}
       </div>
       <div class="tabs">${tabs.map(([k, t, n]) => `<a href="#/me?tab=${k}" class="${k === tab ? 'active' : ''}">${t}${n ? ` <span class="count">${n}</span>` : ''}</a>`).join('')}</div>
       <div class="tab-body">${body}</div>
@@ -1234,7 +1325,7 @@
     }).join('')}</div>` : '<div class="empty">Không có tin nào đang bị ẩn hoặc gỡ.</div>';
 
     return `<div class="container page">
-      <h1>🛡 Kiểm duyệt sau đăng</h1>
+      <h1>${ico('shield', 'h-ico')} Kiểm duyệt sau đăng</h1>
       <p class="muted">Tin đăng hiển thị ngay để người bán không phải chờ duyệt. Quản trị viên tiếp nhận báo cáo, đối chiếu quy định và xử lý trong vòng 24 giờ.</p>
       <div class="quota-big panel">
         <div><b>${st.open}</b><span>báo cáo chờ xử lý</span></div>
@@ -1258,7 +1349,7 @@
     on('[data-restore]', b => { api.restoreListing(b.dataset.restore); toast('Đã khôi phục tin', 'ok'); render(); });
     on('[data-restrict]', b => { api.setRestricted(b.dataset.restrict, !!b.dataset.v); toast(b.dataset.v ? 'Đã hạn chế đăng tin' : 'Đã bỏ hạn chế', 'ok'); render(); });
     on('[data-payok]', b => busy(b, 'Đang xác nhận...', () => api.confirmPayment(b.dataset.payok, true)).then(() => { toast('Đã kích hoạt gói cho người dùng', 'ok'); render(); }));
-    on('[data-payno]', b => { if (confirm('Đánh dấu chưa nhận được tiền cho yêu cầu này?')) return busy(b, 'Đang lưu...', () => api.confirmPayment(b.dataset.payno, false)).then(() => { toast('Đã báo người dùng', 'ok'); render(); }); });
+    on('[data-payno]', async b => { if (await confirmBox('Đánh dấu chưa nhận được tiền cho yêu cầu này? Người dùng sẽ được thông báo.', { title: '💸 Chưa nhận được tiền?', ok: 'Đánh dấu chưa nhận' })) return busy(b, 'Đang lưu...', () => api.confirmPayment(b.dataset.payno, false)).then(() => { toast('Đã báo người dùng', 'ok'); render(); }); });
   }
   function openModerate(reportId) {
     const r = api.adminReports().find(x => x.id === reportId);
@@ -1285,7 +1376,7 @@
         toast({ edit: 'Đã ẩn tin và yêu cầu chỉnh sửa', remove: 'Đã gỡ tin', dismiss: 'Đã đóng báo cáo' }[f.action.value], 'ok');
         render();
       });
-    });
+    }, 'shock');
   }
 
   // ---------- Trang cá nhân công khai ----------
@@ -1331,7 +1422,7 @@
       </a>`;
     }).join('') : '<div class="empty small">Chưa có cuộc trò chuyện nào. Nhắn tin người bán từ trang sản phẩm.</div>';
 
-    let pane = '<div class="chat-empty">💬<p>Chọn một cuộc trò chuyện</p></div>';
+    let pane = `<div class="chat-empty">${ico('chat')}<p>Chọn một cuộc trò chuyện</p></div>`;
     if (cur) {
       const other = api.getUser(cur.members.find(m => m !== me.id));
       const l = api.getListing(cur.listingId);
@@ -1344,7 +1435,7 @@
         </div>
         ${l ? `<a href="#/item/${l.id}" class="chat-listing">${thumb(l, 'xs')}<div><div class="ellipsis">${esc(l.title)}</div>${priceLabel(l)}</div>
           <span class="badge ${l.status === 'available' ? 'b-free' : 'b-sell'}">${statusText}</span></a>` : ''}
-        <div class="notice small">🛡 Gặp ở nơi công cộng, kiểm tra hàng rồi mới trả tiền. Không chuyển cọc cho người lạ.</div>
+        <div class="notice small">${ico('shield')} Gặp ở nơi công cộng, kiểm tra hàng rồi mới trả tiền. Không chuyển cọc cho người lạ.</div>
         <div class="messages" id="messages">
           ${cur.messages.map(m => {
             const day = fmtDate(m.at);
@@ -1428,7 +1519,10 @@
             <label>Trường / nhóm<select name="school">${cl.schools.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>
             <label>Khu trọ / KTX gần bạn<select name="area">${cl.areas.map(a => `<option value="${a.id}">${a.name}</option>`).join('')}</select></label>
           </div>
-          <label class="check"><input type="checkbox" required> Tôi đồng ý với <a href="#/dieu-khoan" target="_blank">điều khoản sử dụng và chính sách dữ liệu cá nhân</a>: không đăng hàng cấm, mô tả trung thực, tự kiểm tra hàng khi giao dịch.</label>
+          <div class="terms-box">
+            <label class="check"><input type="checkbox" name="agree" id="agreeBox"> Tôi từ đủ 16 tuổi trở lên, đã đọc và đồng ý với <a href="#/dieu-khoan" data-terms>Điều khoản sử dụng &amp; chính sách dữ liệu cá nhân</a> của ReMarket.</label>
+            <p class="small muted">ReMarket là nền tảng trung gian, không chịu trách nhiệm pháp lý về hàng hóa, quyền sở hữu và giao dịch giữa người dùng. Nghiêm cấm mua bán hàng hóa, dịch vụ bị pháp luật Việt Nam cấm.</p>
+          </div>
           <button class="btn primary block">Đăng ký</button>
         </form>
         <p class="center small">Đã có tài khoản? <a href="#/login${qs({ next: q.next })}">Đăng nhập</a></p>
@@ -1437,10 +1531,17 @@
   }
   function mountRegister(q) {
     const f = document.getElementById('regForm');
+    const agree = f.agree;
+    const agreeAndSubmit = () => { agree.checked = true; f.requestSubmit(); };
+    f.querySelector('[data-terms]').onclick = e => { e.preventDefault(); openTerms(() => { agree.checked = true; }); };
     f.onsubmit = guard(async e => {
       e.preventDefault();
+      if (!agree.checked) {
+        openTerms(agreeAndSubmit, 'Bạn cần đọc và đồng ý điều khoản sử dụng trước khi tạo tài khoản.');
+        return;
+      }
       await busy(f.querySelector('button.primary'), 'Đang tạo tài khoản...', () =>
-        api.register({ name: f.name.value, email: f.email.value, password: f.password.value, school: f.school.value, area: f.area.value }));
+        api.register({ name: f.name.value, email: f.email.value, password: f.password.value, school: f.school.value, area: f.area.value, terms: TERMS_VER }));
       if (api.currentUser()) { toast('Đã tạo tài khoản', 'ok'); go(q.next || '/post'); return; }
       toast('Đã gửi mã xác thực tới email của bạn.', 'ok');
       go('/verify' + qs({ next: q.next }));
@@ -1485,40 +1586,146 @@
   }
 
   // ---------- Điều khoản & dữ liệu cá nhân ----------
+  // Phiên bản điều khoản: đổi khi sửa nội dung quan trọng (được lưu vào tài khoản khi người dùng đồng ý)
+  const TERMS_VER = '1.1';
+  const TERMS_DATE = '17/12/2026';
+
+  // Liên hệ quản trị viên (lấy từ js/config.js)
+  function adminContact() {
+    const C = window.REMARKET_CONFIG || {};
+    const parts = [];
+    if (C.supportEmail) parts.push(`email <a href="mailto:${esc(C.supportEmail)}">${esc(C.supportEmail)}</a>`);
+    if (C.supportPhone) parts.push(`số điện thoại <a href="tel:${esc(C.supportPhone)}">${esc(C.supportPhone.replace(/(\d{4})(\d{3})(\d+)/, '$1 $2 $3'))}</a>`);
+    if (!parts.length) return 'kênh hỗ trợ của ReMarket (đang cập nhật)';
+    return `quản trị viên${C.supportName ? ' <b>' + esc(C.supportName) + '</b>' : ''} qua ${parts.join(' hoặc ')}`;
+  }
+  (function fillFooterContact() {
+    const el = document.getElementById('footContact');
+    const C = window.REMARKET_CONFIG || {};
+    if (!el || !C.supportEmail) return;
+    el.innerHTML = `${ico('user')} Liên hệ admin: <b>${esc(C.supportName || '')}</b>
+      <a href="mailto:${esc(C.supportEmail)}">${ico('chat')} ${esc(C.supportEmail)}</a>
+      ${C.supportPhone ? `<a href="tel:${esc(C.supportPhone)}">${ico('phone')} ${esc(C.supportPhone.replace(/(\d{4})(\d{3})(\d+)/, '$1 $2 $3'))}</a>` : ''}`;
+  })();
+
+  function termsHtml() {
+    const contact = adminContact();
+    return `
+      <div class="terms-summary">
+        <div class="terms-coc">${window.cocSVG ? cocSVG('worry') : ''}</div>
+        <div>
+          <b>Tóm tắt nhanh – đọc kỹ trước khi dùng</b>
+          <ul>
+            <li>ReMarket chỉ là <b>nền tảng trung gian</b> để đăng tin và nhắn tin. ReMarket <b>không mua, không bán, không sở hữu, không giữ tiền</b> và, trong phạm vi pháp luật cho phép, <b>không chịu trách nhiệm pháp lý</b> về hàng hóa hay giao dịch giữa người dùng.</li>
+            <li>Người đăng tin <b>tự chịu trách nhiệm</b> về quyền sở hữu, nguồn gốc, chất lượng và tính hợp pháp của món đồ.</li>
+            <li><b>Cấm</b> đăng, mua bán, trao đổi hàng hóa, dịch vụ bị pháp luật Việt Nam cấm hoặc hạn chế kinh doanh (xem mục 4).</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>1. Chấp thuận điều khoản</h3>
+      <p>ReMarket là website <b>remarketvn.work</b> do nhóm vận hành ReMarket quản lý. Khi tạo tài khoản, bạn phải tick ô đồng ý với điều khoản này; ReMarket lưu lại phiên bản điều khoản và thời điểm bạn đồng ý. Nếu không đồng ý, vui lòng không sử dụng website.</p>
+      <p>Người dưới 16 tuổi không được tự tạo tài khoản. Người từ đủ 16 đến dưới 18 tuổi cần có sự đồng ý của cha mẹ hoặc người giám hộ trước khi đăng ký và giao dịch.</p>
+
+      <h3>2. Vai trò của ReMarket và miễn trừ trách nhiệm</h3>
+      <ul>
+        <li>ReMarket cung cấp nơi để người dùng đăng tin rao bán, trao đổi, cho tặng đồ đã qua sử dụng và nhắn tin với nhau. ReMarket <b>không phải là bên mua hay bên bán</b>, không tham gia thỏa thuận, không kiểm định, không vận chuyển và không giữ tiền hộ. Người mua thanh toán trực tiếp cho người bán, ReMarket không thu hoa hồng trên giao dịch.</li>
+        <li>Trong phạm vi pháp luật cho phép, ReMarket <b>không chịu trách nhiệm</b> về: chất lượng, nguồn gốc, tính hợp pháp và <b>quyền sở hữu</b> của hàng hóa; tính chính xác của nội dung tin đăng; việc người dùng thực hiện hay không thực hiện giao dịch; tranh chấp, mất mát, thiệt hại phát sinh giữa người dùng với nhau hoặc với bên thứ ba.</li>
+        <li>Mọi giao dịch là thỏa thuận dân sự trực tiếp giữa người mua và người bán. Hai bên tự kiểm tra hàng, tự thỏa thuận giá, cách thanh toán và tự chịu trách nhiệm trước pháp luật.</li>
+        <li>Miễn trừ trên không loại trừ các nghĩa vụ mà pháp luật bắt buộc ReMarket phải thực hiện với tư cách nền tảng: tiếp nhận phản ánh, gỡ nội dung vi phạm khi phát hiện hoặc được báo cáo, và cung cấp thông tin cho cơ quan nhà nước có thẩm quyền khi có yêu cầu hợp pháp.</li>
+      </ul>
+
+      <h3>3. Quyền sở hữu và trách nhiệm của người đăng tin</h3>
+      <ul>
+        <li>Khi đăng tin, bạn phải tick ô cam kết món đồ <b>thuộc quyền sở hữu hợp pháp của bạn</b> hoặc bạn có quyền định đoạt hợp pháp đối với nó.</li>
+        <li>Không đăng tài sản do trộm cắp, lừa đảo, nhặt được mà không trả lại, tài sản đang tranh chấp, đang cầm cố, thế chấp, hoặc tài sản của trường học, ký túc xá, nơi làm việc. Chứa chấp hoặc tiêu thụ tài sản biết rõ do người khác phạm tội mà có có thể bị truy cứu trách nhiệm hình sự theo Điều 323 Bộ luật Hình sự.</li>
+        <li>Ảnh và mô tả phải là của chính món đồ, đúng tình trạng thực tế. Không dùng ảnh, nhãn hiệu, nội dung xâm phạm quyền của người khác.</li>
+        <li>Bạn chịu trách nhiệm trước pháp luật về nội dung mình đăng và phải bồi thường thiệt hại do nội dung đó gây ra theo quy định của pháp luật.</li>
+      </ul>
+
+      <h3>4. Hàng hóa, dịch vụ bị cấm</h3>
+      <p>Không được đăng, mua bán, trao đổi, cho tặng hay quảng cáo trên ReMarket:</p>
+      <ul class="ban-list">
+        <li>Ma túy, tiền chất; thuốc chữa bệnh các loại (kể cả thuốc không kê đơn), thuốc gây nghiện, thuốc hướng thần.</li>
+        <li>Vũ khí, đạn dược, vật liệu nổ, pháo nổ, công cụ hỗ trợ (dùi cui điện, bình xịt hơi cay…), dao găm, kiếm và các loại vũ khí thô sơ.</li>
+        <li>Hóa chất, khoáng vật, chất độc thuộc danh mục cấm.</li>
+        <li><b>Thuốc lá điện tử, thuốc lá nung nóng</b> (bị cấm theo Nghị quyết 173/2024/QH15); thuốc lá và rượu bia (cấm theo chính sách riêng của ReMarket).</li>
+        <li>Động vật, thực vật hoang dã nguy cấp, quý hiếm và sản phẩm từ chúng.</li>
+        <li>Hàng giả, hàng nhập lậu, hàng không rõ nguồn gốc; hàng xâm phạm quyền sở hữu trí tuệ như <b>sách in lậu, bản photo giáo trình vi phạm bản quyền</b>, phần mềm hoặc tài khoản bẻ khóa.</li>
+        <li>Giấy tờ tùy thân, văn bằng, chứng chỉ, con dấu; SIM, tài khoản ngân hàng, ví điện tử, tài khoản mạng xã hội đứng tên người khác.</li>
+        <li>Tiền giả; mua bán ngoại tệ, vàng không đúng quy định; cá cược, đánh bạc.</li>
+        <li>Văn hóa phẩm đồi trụy, phản động, mê tín dị đoan; nội dung trái thuần phong mỹ tục.</li>
+        <li>Bảo vật quốc gia, di vật, cổ vật không được phép mua bán; bộ phận cơ thể người, mô, tạng.</li>
+        <li>Dịch vụ trái phép: đòi nợ thuê, mại dâm, <b>thi hộ, làm bài hộ, mua bán điểm</b>, cho vay nặng lãi.</li>
+      </ul>
+      <p class="small muted">Căn cứ chính: Luật Đầu tư (danh mục ngành, nghề cấm đầu tư kinh doanh), Luật Thương mại điện tử số 122/2025/QH15, Luật Sở hữu trí tuệ, Bộ luật Hình sự, Nghị quyết 173/2024/QH15 và các văn bản liên quan. Danh sách trên không đầy đủ: mọi hàng hóa, dịch vụ bị pháp luật Việt Nam cấm hoặc hạn chế kinh doanh đều không được đăng.</p>
+
+      <h3>5. Quy định đăng tin</h3>
+      <ul>
+        <li>Dùng ảnh thật của món đồ, mô tả đúng tình trạng và lỗi (nếu có), ghi giá rõ ràng.</li>
+        <li>Không yêu cầu người mua đặt cọc hay chuyển khoản trước khi xem hàng.</li>
+        <li>Không đăng trùng lặp, spam, quảng cáo cửa hàng trong mục đồ cũ cá nhân (cửa hàng dùng banner đối tác).</li>
+        <li>Tin không được cập nhật sau ${R.listingDays} ngày sẽ tự ẩn; bạn có thể gia hạn miễn phí.</li>
+      </ul>
+
+      <h3>6. Xử lý vi phạm</h3>
+      <p>Tin đăng hiển thị ngay và được kiểm duyệt sau. ReMarket có quyền ẩn để yêu cầu sửa hoặc gỡ tin vi phạm, hạn chế quyền đăng tin của tài khoản tái phạm, lưu lại thông tin liên quan và cung cấp cho cơ quan nhà nước có thẩm quyền khi có yêu cầu hợp pháp. Phí dịch vụ đã trả cho tin bị gỡ do vi phạm không được hoàn lại.</p>
+
+      <h3>7. Dịch vụ trả phí</h3>
+      <p>Mỗi tài khoản có ${P.freePosts} tin bán / trao đổi miễn phí; tin cho tặng luôn miễn phí và không tính vào hạn mức. Gói thêm tin (${money(P.extraPosts.price)} / ${P.extraPosts.posts} tin), đẩy tin (${money(P.bump.price)} / lượt), tin ưu tiên (${money(P.featured.price)} / ${P.featured.days} ngày) và banner đối tác (${money(P.banner.price)} / ${P.banner.unit} / vị trí) được thanh toán bằng chuyển khoản, chỉ kích hoạt sau khi ReMarket xác nhận đã nhận tiền. Dịch vụ trả phí chỉ tăng mức hiển thị, không bảo đảm món đồ bán được và không làm thay đổi trách nhiệm của người đăng.</p>
+
+      <h3>8. Chính sách dữ liệu cá nhân</h3>
+      <p><b>Dữ liệu ReMarket thu thập và mục đích sử dụng:</b></p>
+      <ul>
+        <li><b>Email và mật khẩu</b>: để tạo tài khoản, đăng nhập, gửi mã xác thực. Mật khẩu được lưu dưới dạng băm (hash), ReMarket không xem được mật khẩu gốc.</li>
+        <li><b>Họ tên, trường / nhóm, khu vực</b>: hiển thị <b>công khai</b> trên trang cá nhân và tin đăng để người mua biết bạn ở đâu.</li>
+        <li><b>Số điện thoại</b> (không bắt buộc): chỉ hiện cho người đã đăng nhập khi bạn chọn hiển thị; quản trị viên ReMarket xem được để xử lý báo cáo vi phạm.</li>
+        <li><b>Tin đăng và ảnh</b>: hiển thị <b>công khai</b>; ảnh được lưu ở dạng ai có đường link cũng xem được.</li>
+        <li><b>Tin nhắn</b>: trên website, chỉ hai người trong cuộc trò chuyện xem được.</li>
+        <li><b>Báo cáo vi phạm, lịch sử thanh toán dịch vụ, thông báo</b>: để kiểm duyệt, đối soát chuyển khoản và hỗ trợ bạn.</li>
+        <li><b>Phiên bản điều khoản và thời điểm bạn đồng ý</b>: làm căn cứ khi có tranh chấp.</li>
+        <li><b>Bộ nhớ trình duyệt (localStorage, sessionStorage)</b>: lưu phiên đăng nhập và lựa chọn giao diện sáng / tối trên máy của bạn. ReMarket không dùng cookie quảng cáo hay công cụ theo dõi.</li>
+      </ul>
+      <p><b>Bên nhận và nơi lưu trữ dữ liệu:</b> ReMarket không bán dữ liệu cá nhân. Dữ liệu được lưu và xử lý qua các nhà cung cấp hạ tầng: Supabase (cơ sở dữ liệu, đăng nhập, lưu ảnh), Cloudflare (phục vụ website) và dịch vụ gửi email; máy chủ của các nhà cung cấp này có thể đặt ở nước ngoài. Khi bạn tải trang hoặc mở bản đồ, trình duyệt của bạn kết nối tới Google Fonts, OpenStreetMap, Google Maps và các mạng phân phối nội dung (CDN), các bên này có thể nhận địa chỉ IP của bạn theo chính sách riêng của họ. Dữ liệu chỉ được cung cấp cho cơ quan nhà nước khi có yêu cầu hợp pháp.</p>
+      <p><b>Thời gian lưu trữ:</b> dữ liệu được lưu trong thời gian tài khoản còn hoạt động. Tin đăng bạn xóa sẽ bị xóa cùng ảnh. Khi bạn yêu cầu xóa tài khoản, dữ liệu được xóa trong vòng 7 ngày, trừ thông tin pháp luật yêu cầu phải lưu giữ hoặc đang phục vụ xử lý vi phạm, tranh chấp.</p>
+      <p><b>Quyền của bạn:</b> theo Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 và văn bản hướng dẫn, bạn có quyền được biết, xem, chỉnh sửa, yêu cầu xóa dữ liệu, rút lại sự đồng ý, phản đối hoặc hạn chế xử lý dữ liệu và khiếu nại theo quy định. Bạn tự sửa hồ sơ, ẩn số điện thoại, xóa tin đăng ngay trên website; các yêu cầu khác gửi qua ${contact}. Rút lại sự đồng ý có thể khiến bạn không dùng được tài khoản.</p>
+
+      <h3>9. An toàn khi giao dịch</h3>
+      <p>Gặp nhau ở nơi công cộng, kiểm tra hàng rồi mới trả tiền. Không chuyển cọc, không đọc mã OTP, không bấm link lạ do người khác gửi. Gặp tin đáng ngờ, bấm “Báo cáo” trên tin đăng để quản trị viên kiểm tra. Nếu bị lừa đảo, hãy trình báo cơ quan công an gần nhất.</p>
+
+      <h3>10. Thay đổi điều khoản, liên hệ và luật áp dụng</h3>
+      <p>ReMarket có thể cập nhật điều khoản; thay đổi quan trọng sẽ được thông báo trên website và có thể yêu cầu bạn đồng ý lại. Mọi thắc mắc, khiếu nại, báo cáo vi phạm khẩn cấp xin liên hệ ${contact}. Điều khoản này được điều chỉnh theo pháp luật Việt Nam; tranh chấp được ưu tiên giải quyết bằng thương lượng, nếu không thành sẽ giải quyết tại cơ quan có thẩm quyền theo quy định.</p>`;
+  }
+
   function viewTerms() {
     return `<div class="container page narrow"><div class="panel terms">
       <h1>Điều khoản sử dụng &amp; chính sách dữ liệu cá nhân</h1>
-      <p class="small muted">Áp dụng từ 01/2027 cho website ReMarket.</p>
-      <h3>1. ReMarket làm gì</h3>
-      <p>ReMarket là nơi người dùng quanh Hòa Lạc đăng tin bán, trao đổi và cho tặng đồ đã qua sử dụng. ReMarket không mua bán thay, không giữ tiền hộ, không thu hoa hồng trên giao dịch giữa người mua và người bán. Hai bên tự thỏa thuận, tự kiểm tra hàng và tự chịu trách nhiệm về giao dịch của mình.</p>
-      <h3>2. Quy định đăng tin</h3>
-      <ul>
-        <li>Dùng ảnh thật của món đồ, mô tả đúng tình trạng và lỗi (nếu có).</li>
-        <li>Không đăng hàng cấm, hàng không rõ nguồn gốc, giấy tờ hoặc tài khoản mua bán trái phép.</li>
-        <li>Không yêu cầu người mua đặt cọc hay chuyển khoản trước khi xem hàng.</li>
-        <li>Tin vi phạm có thể bị ẩn để sửa hoặc bị gỡ. Tái phạm nhiều lần có thể bị hạn chế quyền đăng tin.</li>
-      </ul>
-      <h3>3. Dịch vụ trả phí</h3>
-      <p>Mỗi tài khoản có 2 tin bán / trao đổi miễn phí, tin cho tặng luôn miễn phí. Gói thêm tin, đẩy tin, tin ưu tiên và banner được thanh toán bằng chuyển khoản và chỉ kích hoạt sau khi ReMarket xác nhận đã nhận tiền. Dịch vụ trả phí chỉ tăng mức hiển thị, không bảo đảm món đồ bán được.</p>
-      <h3>4. Dữ liệu cá nhân ReMarket thu thập</h3>
-      <ul>
-        <li><b>Email và mật khẩu</b> để đăng nhập. Mật khẩu được mã hóa, ReMarket không đọc được.</li>
-        <li><b>Họ tên, trường / nhóm, khu vực</b> hiển thị công khai trên trang cá nhân và tin đăng.</li>
-        <li><b>Số điện thoại</b> (không bắt buộc) chỉ hiện cho người đã đăng nhập khi bạn chọn hiển thị.</li>
-        <li><b>Tin đăng, ảnh, tin nhắn, báo cáo</b> bạn tạo trên website. Tin nhắn chỉ người trong cuộc trò chuyện xem được.</li>
-      </ul>
-      <p>Dữ liệu chỉ dùng để vận hành ReMarket, không bán hay chia sẻ cho bên thứ ba ngoài các nhà cung cấp hạ tầng cần thiết (máy chủ dữ liệu, gửi email). Bạn có thể sửa hồ sơ, xóa tin đăng bất cứ lúc nào. Để xóa hẳn tài khoản và dữ liệu, gửi yêu cầu qua email ReMarket; yêu cầu được xử lý trong vòng 7 ngày.</p>
-      <h3>5. An toàn khi giao dịch</h3>
-      <p>Gặp nhau ở nơi công cộng, kiểm tra hàng rồi mới trả tiền. Không chuyển cọc, không đọc mã OTP, không bấm link lạ do người khác gửi. Gặp tin đáng ngờ, bấm “Báo cáo” trên tin đăng để đội kiểm duyệt xử lý trong 24 giờ.</p>
+      <p class="small muted">Phiên bản ${TERMS_VER} · cập nhật ${TERMS_DATE} · áp dụng cho website ReMarket.</p>
+      ${termsHtml()}
     </div></div>`;
+  }
+
+  // Popup điều khoản: đọc ngay trong trang, có nút đồng ý (dùng khi đăng ký)
+  function openTerms(onAgree, note) {
+    modal('📜 Điều khoản sử dụng', `
+      ${note ? `<div class="notice warn">${note}</div>` : ''}
+      <div class="terms terms-scroll">${termsHtml()}</div>
+      ${onAgree ? `<div class="confirm-actions">
+        <button type="button" class="btn ghost" data-close>Để sau</button>
+        <button type="button" class="btn primary" id="agreeTerms">Tôi đã đọc và đồng ý</button>
+      </div>` : ''}`, (m, close) => {
+      m.parentElement.classList.add('wide');
+      const b = m.querySelector('#agreeTerms');
+      if (b) b.onclick = () => { close(); onAgree(); };
+    }, 'worry');
   }
 
   // ---------- Khác ----------
   function loginWall(msg) {
-    return `<div class="container page"><div class="empty big">🔒<p>${msg}</p><a class="btn primary" href="#/login${qs({ next: location.hash.slice(1) })}">Đăng nhập</a> <a class="btn ghost" href="#/register">Đăng ký</a></div></div>`;
+    return `<div class="container page"><div class="empty big coc-screen">${window.cocSVG ? cocSVG('worry') : '🔒'}<p>${msg}</p><div class="empty-actions"><a class="btn primary" href="#/login${qs({ next: location.hash.slice(1) })}">Đăng nhập</a><a class="btn ghost" href="#/register">Đăng ký</a></div></div></div>`;
   }
   function notFound(msg) {
-    return `<div class="container page"><div class="empty big">🤷<p>${msg || 'Không tìm thấy trang.'}</p><a class="btn primary" href="#/">Về trang chủ</a></div></div>`;
+    return `<div class="container page"><div class="empty big coc-screen">${window.cocSVG ? cocSVG('shock') : '🤷'}<p>${msg || 'Ơ, cóc tìm mãi không thấy trang này.'}</p><div class="empty-actions"><a class="btn primary" href="#/">Về trang chủ</a></div></div></div>`;
   }
 
   // ---------- Router ----------
@@ -1543,6 +1750,47 @@
     [/^\/dieu-khoan$/, () => [viewTerms(), null]],
   ];
 
+  // ---------- SEO: tiêu đề, mô tả, chỉ mục cho từng trang ----------
+  const BASE_TITLE = 'ReMarket – Chợ đồ cũ Hòa Lạc: mua bán, trao đổi, cho tặng đồ cũ sinh viên';
+  const BASE_DESC = document.querySelector('meta[name=description]').content;
+  function setMeta(path, q) {
+    let title = BASE_TITLE, desc = BASE_DESC, index = true;
+    const cut = (t, n) => (t.length > n ? t.slice(0, n - 1).trim() + '…' : t);
+    const m = path.match(/^\/item\/([\w-]+)$/);
+    if (m) {
+      const l = api.getListing(m[1]);
+      if (l) {
+        const pr = l.type === 'free' ? 'Cho tặng 0đ' : l.type === 'trade' ? 'Trao đổi' : money(l.price);
+        title = `${cut(l.title, 60)} – ${pr} – ${areaName(l.area)} | ReMarket`;
+        desc = cut(`${l.title}. ${pr}, tình trạng ${l.condition || 'đã qua sử dụng'}, giao dịch tại ${areaName(l.area)} (Hòa Lạc). ${l.desc || ''}`, 160);
+        index = l.status === 'available';
+      } else index = false;
+    } else if (path === '/search') {
+      const cat = q.cat && R.category(q.cat);
+      title = q.q ? `Tìm “${cut(q.q, 40)}” đồ cũ Hòa Lạc | ReMarket` : cat ? `${cat.name} cũ giá rẻ ở Hòa Lạc | ReMarket` : 'Tìm đồ cũ giá rẻ quanh Hòa Lạc | ReMarket';
+      desc = `Tìm ${cat ? cat.name.toLowerCase() : 'đồ cũ'} đã qua sử dụng quanh ĐH FPT, ĐHQG Hòa Lạc: lọc theo khu trọ, KTX, giá, tình trạng. Nhắn tin trực tiếp người bán.`;
+    } else if (path === '/cho-tang') {
+      title = 'Đồ cho tặng 0đ ở Hòa Lạc | ReMarket';
+      desc = 'Đồ còn dùng tốt được cho tặng miễn phí quanh ĐH FPT, ĐHQG Hòa Lạc. Nhận đồ 0đ hoặc đăng đồ cho tặng không giới hạn.';
+    } else if (path === '/pricing') {
+      title = 'Bảng giá đăng tin – 2 tin miễn phí, 0đ hoa hồng | ReMarket';
+      desc = `Mỗi tài khoản ${P.freePosts} tin miễn phí, cho tặng 0đ, không hoa hồng. Mua thêm tin ${money(P.extraPosts.price)}, đẩy tin ${money(P.bump.price)}, tin ưu tiên ${money(P.featured.price)}/${P.featured.days} ngày.`;
+    } else if (path === '/dieu-khoan') {
+      title = 'Điều khoản sử dụng & chính sách dữ liệu cá nhân | ReMarket';
+      desc = 'Điều khoản sử dụng ReMarket: vai trò nền tảng trung gian, miễn trừ trách nhiệm, danh mục hàng cấm theo pháp luật Việt Nam, chính sách dữ liệu cá nhân.';
+    } else if (path !== '/') {
+      const names = { '/login': 'Đăng nhập', '/register': 'Tạo tài khoản', '/verify': 'Xác thực email', '/post': 'Đăng tin', '/me': 'Tin của tôi', '/chat': 'Tin nhắn', '/notifications': 'Thông báo', '/admin': 'Kiểm duyệt' };
+      const k = Object.keys(names).find(x => path === x || path.startsWith(x + '/'));
+      title = `${k ? names[k] : 'ReMarket'} | ReMarket`;
+      index = false; // trang riêng tư / thao tác: không đưa lên kết quả tìm kiếm
+    }
+    document.title = title;
+    document.querySelector('meta[name=description]').content = desc;
+    document.querySelector('meta[name=robots]').content = index ? 'index, follow, max-image-preview:large, max-snippet:-1' : 'noindex, follow';
+    const og = document.querySelector('meta[property="og:title"]');
+    if (og) og.content = title;
+  }
+
   let lastPath = null;
   function render() {
     const path = currentPath();
@@ -1553,6 +1801,7 @@
     maps.forEach(m => m.remove());
     maps = [];
     document.getElementById('modal-root').innerHTML = '';
+    hideTip();
     let html = notFound(), mount = null;
     for (const [re, fn] of routes) {
       const m = path.match(re);
@@ -1562,6 +1811,8 @@
     const y = window.scrollY;
     $app.innerHTML = html;
     if (mount) mount();
+    if (window.fx3d) window.fx3d.afterRender(path, keepScroll);
+    setMeta(path, q);
     window.scrollTo(0, keepScroll ? y : 0);
     lastPath = path;
   }
@@ -1587,9 +1838,9 @@
   });
   api.onError(msg => toast(msg, 'err'));
 
-  $app.innerHTML = '<div class="container page"><div class="empty big">⏳<p>Đang tải ReMarket...</p></div></div>';
+  $app.innerHTML = `<div class="container page"><div class="empty big coc-screen">${window.cocSVG ? cocSVG('sad') : '⏳'}<p>Cóc đang chạy đi lấy hàng... chờ xíu nha</p></div></div>`;
   api.ready.then(render).catch(err => {
     console.error(err);
-    $app.innerHTML = `<div class="container page"><div class="empty big">⚠️<p>Không kết nối được máy chủ ReMarket. Kiểm tra mạng rồi tải lại trang.</p><button class="btn primary" onclick="location.reload()">Tải lại</button></div></div>`;
+    $app.innerHTML = `<div class="container page"><div class="empty big coc-screen">${window.cocSVG ? cocSVG('cry') : '⚠️'}<p>Không kết nối được máy chủ ReMarket. Kiểm tra mạng rồi tải lại trang.</p><button class="btn primary" onclick="location.reload()">Tải lại</button></div></div>`;
   });
 })();
