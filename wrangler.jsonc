@@ -6,5 +6,7 @@
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist"
-  }
+  },
+  // Bản xem trước cho nhánh khác main (Cloudflare chạy `wrangler preview`, lệnh này bắt buộc có mục này)
+  "previews": {}
 }
