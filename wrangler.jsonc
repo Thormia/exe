@@ -4,6 +4,11 @@
 {
   "name": "exe",
   "compatibility_date": "2026-12-01",
+  // wrangler tự chạy build.sh (tạo thư mục dist) trước mỗi lần deploy / preview,
+  // nên không phụ thuộc vào ô "Build command" trên Cloudflare
+  "build": {
+    "command": "sh build.sh"
+  },
   "assets": {
     "directory": "./dist"
   },
