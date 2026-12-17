@@ -32,12 +32,12 @@ window.MOCK = (function () {
 
   // Ba nhóm ưu tiên theo khảo sát: công nghệ, đồ phòng trọ, thời trang; sách và đồ học tập vẫn được đăng.
   const categories = [
-    { id: 'dien-tu', name: 'Công nghệ & điện tử', icon: '🎧', color: ['#e9d5ff', '#a855f7'] },
-    { id: 'noi-that', name: 'Bàn ghế & nội thất', icon: '🪑', color: ['#fde68a', '#f59e0b'] },
-    { id: 'gia-dung', name: 'Đồ gia dụng', icon: '🍚', color: ['#bfdbfe', '#3b82f6'] },
-    { id: 'quan-ao', name: 'Quần áo & phụ kiện', icon: '👕', color: ['#fecdd3', '#f43f5e'] },
-    { id: 'hoc-tap', name: 'Sách & học tập', icon: '📚', color: ['#c7d2fe', '#6366f1'] },
-    { id: 'xe-the-thao', name: 'Xe đạp & thể thao', icon: '🚲', color: ['#bbf7d0', '#22c55e'] },
+    { id: 'dien-tu', name: 'Công nghệ & điện tử', icon: '🎧', color: ['#2a1450', '#a855f7'] },
+    { id: 'noi-that', name: 'Bàn ghế & nội thất', icon: '🪑', color: ['#3a2608', '#f59e0b'] },
+    { id: 'gia-dung', name: 'Đồ gia dụng', icon: '🍚', color: ['#0c2350', '#3b82f6'] },
+    { id: 'quan-ao', name: 'Quần áo & phụ kiện', icon: '👕', color: ['#40102a', '#ff2e93'] },
+    { id: 'hoc-tap', name: 'Sách & học tập', icon: '📚', color: ['#1a1a52', '#6366f1'] },
+    { id: 'xe-the-thao', name: 'Xe đạp & thể thao', icon: '🚲', color: ['#0a3320', '#22c55e'] },
   ];
 
   const conditions = ['Như mới', 'Tốt', 'Khá', 'Đã cũ'];

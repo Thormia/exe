@@ -27,12 +27,17 @@ Bản chạy trên máy dùng chung cơ sở dữ liệu Supabase với web th�
 ## Cấu trúc
 
 ```
-index.html             khung trang
+index.html             khung trang, thẻ SEO, dữ liệu có cấu trúc (JSON-LD), nội dung tĩnh cho máy tìm kiếm
 css/style.css          giao diện
+assets/                logo Cóc Nghèo, icon, ảnh chia sẻ mạng xã hội (og-image)
+robots.txt, sitemap.xml, llms.txt, site.webmanifest   SEO & tìm kiếm AI
+build.sh               build cho Cloudflare: chép file web vào dist
 js/config.js           khóa công khai Supabase, tên miền, tài khoản nhận chuyển khoản, banner đối tác
 js/data.js             dữ liệu tham chiếu: khu vực Hòa Lạc, danh mục, tình trạng (phần dữ liệu mẫu cũ không còn dùng)
 js/store.js            lớp dữ liệu window.api: đọc / ghi Supabase, realtime
-js/app.js              router theo hash (#/...) và các trang
+js/app.js              router theo hash (#/...), các trang, tiêu đề / mô tả SEO từng trang
+js/fx3d.js             cảnh 3D trang chủ, linh vật Cóc Nghèo 3D
+js/coc-*.js, icons.js  linh vật 2D, tiếng kêu, cóc níu kéo, bộ icon
 supabase/schema.sql    bảng, phân quyền (RLS), hàm máy chủ, kho ảnh, lịch tự ẩn tin
 supabase/HUONG-DAN.md  các bước cấu hình khi triển khai
 wrangler.jsonc         cấu hình Cloudflare Workers (đưa thư mục dist lên)

@@ -75,10 +75,12 @@ Mở `js/config.js`, điền `bank.name`, `bank.account`, `bank.holder` (tên ng
 1. Cloudflare → Worker **exe** → **Settings → Build** → sửa **Build command** thành:
 
    ```
-   mkdir -p dist && cp -r index.html css js dist/
+   sh build.sh
    ```
 
-   Thư mục `images` (168 MB) chỉ chứa ảnh của dữ liệu mẫu cũ. Web thật lưu ảnh người dùng trong kho ảnh Supabase nên không cần đưa thư mục này lên nữa.
+   `build.sh` chép vào `dist` đúng các file của web: `index.html`, `css`, `js`, `assets` (logo, icon, ảnh chia sẻ), `robots.txt`, `sitemap.xml`, `llms.txt`, `site.webmanifest`. Khi thêm file mới cho web, sửa `build.sh` thay vì sửa lệnh trên Cloudflare.
+
+   Thư mục `images` (168 MB) chỉ chứa ảnh của dữ liệu mẫu cũ. Web thật lưu ảnh người dùng trong kho ảnh Supabase nên không đưa thư mục này lên.
 2. Code mới nằm ở nhánh `trien-khai-supabase` trên GitHub. Sau khi làm xong bước 1–5, gộp nhánh này vào `main`:
 
    ```

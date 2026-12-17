@@ -1,0 +1,28 @@
+{
+  "name": "ReMarket – Chợ đồ cũ Hòa Lạc",
+  "short_name": "ReMarket",
+  "lang": "vi",
+  "description": "Mua, bán, trao đổi, cho tặng đồ cũ quanh Hòa Lạc. 0đ hoa hồng.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07070d",
+  "theme_color": "#07070d",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/logo-coc.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

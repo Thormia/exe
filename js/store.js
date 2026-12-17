@@ -276,14 +276,15 @@ window.api = (function () {
     bg(sb.auth.signOut().then(() => reload()));
   }
 
-  async function register({ name, email, password, school, area }) {
+  async function register({ name, email, password, school, area, terms }) {
+    if (!terms) throw new Error('Bạn cần đồng ý điều khoản sử dụng trước khi tạo tài khoản.');
     if (!name || !email || !password) throw new Error('Vui lòng điền đủ họ tên, email và mật khẩu.');
     email = email.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Email không hợp lệ.');
     if (password.length < 6) throw new Error('Mật khẩu cần tối thiểu 6 ký tự.');
     const { data, error } = await sb.auth.signUp({
       email, password,
-      options: { data: { name: name.trim(), school, area }, emailRedirectTo: CFG.siteUrl },
+      options: { data: { name: name.trim(), school, area, terms_version: terms, terms_accepted_at: new Date().toISOString() }, emailRedirectTo: CFG.siteUrl },
     });
     if (error) throw makeErr(error);
     // Supabase trả về user không có identities khi email đã đăng ký từ trước
