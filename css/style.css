@@ -1446,3 +1446,10 @@ body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: col
 .seo-static h1 { font-size: 1.9rem; }
 .seo-static h2 { font-size: 1.15rem; margin: 18px 0 6px; }
 .seo-static p { color: var(--lead); margin: 0 0 10px; }
+
+/* Ô mật khẩu có icon con mắt */
+.pw-wrap { position: relative; display: block; }
+.form .pw-wrap input { width: 100%; padding-right: 46px; }
+.pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; display: grid; place-items: center; background: none; border: 0; border-radius: 10px; color: var(--muted); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.pw-eye svg { width: 20px; height: 20px; pointer-events: none; }
+.pw-eye:hover, .pw-eye.on { color: var(--pink); filter: drop-shadow(0 0 6px rgba(255, 46, 147, .6)); }

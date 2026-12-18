@@ -1472,6 +1472,17 @@
     f.text.focus();
   }
 
+  // Icon con mắt: rê chuột (máy tính) hoặc nhấn giữ (điện thoại) để xem mật khẩu
+  const PW_EYE = `<button type="button" class="pw-eye" tabindex="-1" aria-label="Xem mật khẩu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>`;
+  (() => {
+    const eye = e => e.target.closest && e.target.closest('.pw-eye');
+    const show = (b, on) => { b.parentNode.querySelector('input').type = on ? 'text' : 'password'; b.classList.toggle('on', on); };
+    document.addEventListener('pointerover', e => { const b = eye(e); if (b && e.pointerType === 'mouse') show(b, true); });
+    document.addEventListener('pointerout', e => { const b = eye(e); if (b && e.pointerType === 'mouse') show(b, false); });
+    document.addEventListener('pointerdown', e => { const b = eye(e); if (b && e.pointerType !== 'mouse') show(b, true); });
+    ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, e => { const b = eye(e); if (b && e.pointerType !== 'mouse') show(b, false); }));
+  })();
+
   // ---------- Đăng nhập / Đăng ký / Xác thực email ----------
   function viewLogin(q) {
     return `<div class="container page auth">
@@ -1479,7 +1490,7 @@
         <h1>Đăng nhập</h1>
         <form id="loginForm" class="form">
           <label>Email<input name="email" type="email" required placeholder="ten@gmail.com"></label>
-          <label>Mật khẩu<input name="password" type="password" required></label>
+          <label>Mật khẩu<span class="pw-wrap"><input name="password" type="password" required>${PW_EYE}</span></label>
           <button class="btn primary block">Đăng nhập</button>
         </form>
         <p class="center small">Chưa có tài khoản? <a href="#/register${qs({ next: q.next })}">Đăng ký</a></p>
@@ -1513,7 +1524,7 @@
           <label>Họ và tên<input name="name" required></label>
           <div class="row2">
             <label>Email<input name="email" type="email" required placeholder="ten@gmail.com"></label>
-            <label>Mật khẩu<input name="password" type="password" minlength="6" required></label>
+            <label>Mật khẩu<span class="pw-wrap"><input name="password" type="password" minlength="6" required>${PW_EYE}</span></label>
           </div>
           <div class="row2">
             <label>Trường / nhóm<select name="school">${cl.schools.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>
