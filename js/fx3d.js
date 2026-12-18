@@ -397,8 +397,35 @@
     };
     introTimer = setTimeout(next, 900);
   }
+  // Trứng phục sinh: bấm cóc 10 lần liên tục → cóc hỏi; bấm thêm 3 cái → đưa link game
+  const GAME_URL = 'https://xiumal.itch.io/shiphoho';
+  let combo = 0, comboAt = 0, dare = false;
+  function eggSay(html, ms, link) {
+    const b = document.getElementById('toadBubble');
+    if (!b) return;
+    b.innerHTML = html;
+    b.classList.remove('fam', 'mood');
+    b.classList.toggle('egg', !!link);
+    b.hidden = false; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => { b.hidden = true; b.classList.remove('egg'); }, ms);
+  }
+  function eggClick() {
+    const now = Date.now();
+    if (now - comboAt > (dare ? 4000 : 1200)) { combo = 0; dare = false; } // ngừng bấm quá lâu thì đếm lại
+    comboAt = now;
+    combo++;
+    if (!dare && combo === 10) { dare = true; combo = 0; eggSay('Mày muốn chơi kao?!??', 4000); return true; }
+    if (dare && combo === 3) {
+      dare = false; combo = 0;
+      eggSay(`ok bro: <a href="${GAME_URL}" target="_blank" rel="noopener">${GAME_URL}</a>`, 8000, true);
+      return true;
+    }
+    return dare; // đang chờ 3 cái thì giữ nguyên câu hỏi
+  }
   function toadJump() {
     stopIntro();
+    if (eggClick()) { if (window.cocSound) window.cocSound.croak(); return; }
     if (!S || S.jump > 0) return;
     S.jump = 1;
     if (window.cocSound) window.cocSound.croak();

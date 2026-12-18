@@ -1031,6 +1031,8 @@ html, body { overflow-x: clip; }
   background: var(--card); color: var(--text); border: 1px solid var(--line-2); border-radius: 16px;
   padding: 8px 14px; font-weight: 700; font-size: .92rem; white-space: nowrap; box-shadow: var(--shadow-pop);
 }
+.toad-bubble.egg { pointer-events: auto; }
+.toad-bubble.egg a { color: var(--lime, #c6ff3d); text-decoration: underline; }
 .toad-bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; background: var(--card); border-right: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); transform: translateX(-50%) rotate(45deg); }
 .toad-bubble.show { animation: bubbleIn .35s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes bubbleIn { from { opacity: 0; transform: translate(-50%, -80%) scale(.6); } }
