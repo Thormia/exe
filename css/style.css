@@ -706,6 +706,18 @@ input[type=checkbox], input[type=radio] { accent-color: var(--pink); }
 .duo .section { margin: 30px 0 8px; }
 .duo .grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
 
+/* ---------- Mới đăng: dải thẻ nhỏ cuộn ngang ---------- */
+.hscroll {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 200px; gap: 12px;
+  overflow-x: auto; scroll-snap-type: x proximity; padding: 6px 2px 12px;
+  scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent;
+}
+.hscroll > .card { scroll-snap-align: start; }
+.hscroll .card-body { padding: 10px 12px; }
+.hscroll .card-title { font-size: .9rem; }
+.hscroll .card-meta { font-size: .75rem; }
+@media (max-width: 600px) { .hscroll { grid-auto-columns: 160px; gap: 8px; } }
+
 /* ---------- Quảng cáo banner ---------- */
 .side-ad { display: none; position: fixed; top: 88px; width: 160px; flex-direction: column; gap: 12px; z-index: 5; }
 .side-ad.left { left: calc(50% - 590px - 176px); }

@@ -391,8 +391,8 @@
     const me = api.currentUser();
     const cl = R.cluster(CID);
     const st = api.stats();
-    const near = api.searchListings({ sort: 'priority' }).slice(0, 6);
-    const fresh = api.searchListings({ sort: 'new' }).slice(0, 6);
+    const near = api.searchListings({ sort: 'priority' }).slice(0, 8);
+    const fresh = api.searchListings({ sort: 'new' }).slice(0, 10);
     const free = api.searchListings({ type: 'free', sort: 'near' }).slice(0, 4);
     const all = api.searchListings({ includeFree: true });
 
@@ -467,18 +467,17 @@
 
       ${inlineAds()}
 
-      <div class="duo">
-        <section class="section">
-          <div class="section-head"><h2>${ico('pin')} Gợi ý gần bạn</h2><a href="#/search${qs({ sort: 'priority' })}">Xem tất cả →</a></div>
-          <p class="muted small sub">Ưu tiên tin ưu tiên, cùng khu trọ, cùng trường và khoảng cách gần.</p>
-          ${grid(near)}
-        </section>
-        <section class="section">
-          <div class="section-head"><h2>${ico('sparkle')} Mới đăng</h2><a href="#/search${qs({ sort: 'new' })}">Xem tất cả →</a></div>
-          <p class="muted small sub">Tin vừa đăng hoặc vừa được đẩy lên.</p>
-          ${grid(fresh)}
-        </section>
-      </div>
+      <section class="section">
+        <div class="section-head"><h2>${ico('pin')} Gợi ý gần bạn</h2><a href="#/search${qs({ sort: 'priority' })}">Xem tất cả →</a></div>
+        <p class="muted small sub">Ưu tiên tin ưu tiên, cùng khu trọ, cùng trường và khoảng cách gần.</p>
+        ${grid(near)}
+      </section>
+
+      <section class="section fresh-strip">
+        <div class="section-head"><h2>${ico('sparkle')} Mới đăng</h2><a href="#/search${qs({ sort: 'new' })}">Xem tất cả →</a></div>
+        <p class="muted small sub">Tin vừa đăng hoặc vừa được đẩy lên. Kéo ngang để xem thêm.</p>
+        ${fresh.length ? `<div class="hscroll">${fresh.map(card).join('')}</div>` : '<div class="empty">Chưa có tin đăng nào.</div>'}
+      </section>
 
       <section class="section">
         <div class="section-head"><h2>${ico('map')} Bản đồ đồ cũ khu Hòa Lạc</h2><span class="small muted">${esc(cl.address)}</span></div>
